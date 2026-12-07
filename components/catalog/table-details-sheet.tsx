@@ -223,6 +223,7 @@ export function TableDetailsSheet({
                             <div className="font-medium truncate">{c.name}</div>
                             <div className="mt-0.5 text-xs text-muted-foreground">
                               {c.data_type}
+                              {c.key_indicator_name && ` · Название ключевого показателя: ${c.key_indicator_name}`}
                               {c.column_type ? ` · ${c.column_type.code} — ${c.column_type.label}` : ""}
                               {c.nullable ? " · nullable" : " · not null"}
                             </div>

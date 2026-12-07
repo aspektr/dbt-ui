@@ -231,7 +231,7 @@ curl -fsS http://127.0.0.1:8003/catalog-api/summary
 В справочнике «Типы колонок» (категория `column_type`) доступны начальные коды:
 PK — Primary Key, PK2 — Primary Key Part 2, PK3 — Primary Key Part 3,
 BK — Business Key, BK2 — Business Key Part 2, BK3 — Business Key Part 3,
-FK — Foreign Key, Dim — Dimension, Fct — Fact.
+FK — Foreign Key, Dim — Dimension, Fct — Fact, KI — Key Indicator.
 Можно добавлять значения, редактировать названия и отключать записи.
 
 Колонка принимает необязательный `column_type_id`: ID значения справочника либо
@@ -244,6 +244,12 @@ FK — Foreign Key, Dim — Dimension, Fct — Fact.
 код записывается в `columns[].config.meta.column_type`, например `PK`;
 без выбранного типа ключ отсутствует. Выбор типа не создаёт тесты или ограничения
 PK/FK автоматически.
+
+Для типа KI укажите название ключевого показателя в поле `key_indicator_name`.
+Каталог сохраняет регистр названия и удаляет пробелы по краям. Название доступно
+в деталях колонки, в Excel и в `columns[].config.meta.key_indicator_name` dbt YAML.
+Фасет «Ключевые показатели» считает каждую витрину один раз для каждого названия.
+Выбор нескольких названий показывает витрины со всеми выбранными показателями.
 
 Интеграционная проверка: `python3 scripts/verify-column-type.py`.
 Она мягко удаляет тестовую витрину и отключает созданное тестовое значение.

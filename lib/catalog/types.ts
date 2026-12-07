@@ -29,6 +29,7 @@ export type SearchRequest = {
     contains_pii: string[];
     entities: string[];
     processes: string[];
+    key_indicators?: string[];
     data_types: string[];
     stewards: string[];
     layers: string[];
@@ -131,6 +132,7 @@ export type SearchFacets = {
   contains_pii: TermsFacet;
   entities: TermsFacet;
   processes: TermsFacet;
+  key_indicators: TermsFacet;
   data_types: TermsFacet;
   stewards: TermsFacet;
   layers: TermsFacet;
@@ -168,6 +170,7 @@ export type ColumnStatistics = {
 };
 
 export type TableColumn = {
+  key_indicator_name?: string | null;
   column_type?: { code: string; label: string } | null;
   name: string;
   ordinal_position: number;

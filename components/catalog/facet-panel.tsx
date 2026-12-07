@@ -27,6 +27,7 @@ const FACET_CONFIG: Array<{ key: FacetKey; title: string; filterKey: keyof Searc
   { key: "contains_pii", title: "Перс.данные", filterKey: "contains_pii" },
   { key: "entities", title: "Бизнес сущности", filterKey: "entities" },
   { key: "processes", title: "Бизнес-процессы", filterKey: "processes" },
+  { key: "key_indicators", title: "Ключевые показатели", filterKey: "key_indicators" },
   { key: "data_types", title: "Типы данных", filterKey: "data_types" },
 ];
 

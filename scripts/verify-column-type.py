@@ -49,9 +49,19 @@ def main():
             obj["columns"][0]["column_type_id"] = value["id"]
             obj = request(path, obj, "PATCH")
             assert obj["columns"][0]["column_type"]["code"] == value["code"]
+        indicator = next(value for value in values if value["code"] == "KI")
+        obj["columns"][0]["column_type_id"] = indicator["id"]
+        request(path, obj, "PATCH", 400)
+        obj["columns"][0]["key_indicator_name"] = "  Выручка  "
+        obj = request(path, obj, "PATCH")
+        assert obj["columns"][0]["key_indicator_name"] == "Выручка"
+        del obj["columns"][0]["key_indicator_name"]
+        obj = request(path, obj, "PATCH")
+        assert obj["columns"][0]["key_indicator_name"] == "Выручка"
         obj["columns"][0]["column_type_id"] = values[0]["id"]
         obj = request(path, obj, "PATCH")
         obj = request(path)
+        assert obj["columns"][0]["key_indicator_name"] is None
         assert obj["columns"][0]["column_type"]["code"] == "PK"
         raw, headers = request(path + "/yaml")
         assert headers["Content-Type"].startswith("application/yaml")

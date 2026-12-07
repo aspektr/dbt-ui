@@ -128,6 +128,7 @@ const facetSources = {
   consumers: (item) => item.consumers ?? [],
   entities: (item) => item.entities.map(e => e.name),
   processes: (item) => item.processes.map(p => p.name),
+  key_indicators: (_item, detail) => detail?.columns.filter(c => c.column_type?.code === "KI").map(c => c.key_indicator_name) ?? [],
   data_types: (_item, detail) => detail?.columns.map(c => c.data_type) ?? [],
 } satisfies Record<TermKey, (item: TableHit, detail?: TableDetails) => RawValue[]>;
 
@@ -153,19 +154,19 @@ function applyFilters(
   const max = clampNonNegative(f.row_count.max);
 
   const missing = new Set(f.missing);
-  const activeKeys = termKeys.filter(key => f[key].length || missing.has(key));
+  const activeKeys = termKeys.filter(key => f[key]?.length || missing.has(key));
 
   return items.filter((it) => {
-    if (req.query.trim() && scoreItem(it, req.query, details[it.qualified_name]) === 0) return false;
+    if (req.query.trim() && scoreItem(it, req.query, details[it.object_id ?? it.qualified_name]) === 0) return false;
     if (f.databases.length && !f.databases.includes(it.database)) return false;
     if (f.schemas.length && !f.schemas.includes(it.schema)) return false;
     for (const key of activeKeys) {
-      const data = facetData(key, it, details[it.qualified_name]);
+      const data = facetData(key, it, details[it.object_id ?? it.qualified_name]);
       if (missing.has(key) && data.missing) continue;
-      const selected = f[key];
+      const selected = f[key] ?? [];
       if (!selected.length) return false;
       const matches = (value: string) => data.values.has(key === "contains_pii" ? String(value) === "true" : value);
-      const multi = key === "entities" || key === "processes" || key === "consumers" || key === "data_types";
+      const multi = key === "entities" || key === "processes" || key === "consumers" || key === "data_types" || key === "key_indicators";
       if (!(multi ? selected.every(matches) : selected.some(matches))) return false;
     }
 
@@ -195,7 +196,7 @@ function sortItems(
 
   const scored = items.map((it) => ({
     it,
-    score: scoreItem(it, q, details[it.qualified_name]),
+    score: scoreItem(it, q, details[it.object_id ?? it.qualified_name]),
   }));
 
   scored.sort((a, b) => {
@@ -319,7 +320,7 @@ export function snapshotSearch(
     const values: Array<string | boolean> = [];
     let missingCount = 0;
     for (const item of filtered) {
-      const data = facetData(key, item, allDetails[item.qualified_name]);
+      const data = facetData(key, item, allDetails[item.object_id ?? item.qualified_name]);
       if (data.missing) missingCount++;
       for (const value of data.values) values.push(value);
     }
@@ -333,14 +334,14 @@ export function snapshotSearch(
     if (f.missing?.includes(key)) {
       const available = new Set(counts.map(entry => entry.value));
       for (const item of allItems) {
-        for (const value of facetData(key, item, allDetails[item.qualified_name]).values) {
+        for (const value of facetData(key, item, allDetails[item.object_id ?? item.qualified_name]).values) {
           if (available.has(value)) continue;
           available.add(value);
           counts.push({ value, count: 0 });
         }
       }
     }
-    return makeTermsFacet(label, counts, f[key], missingCount);
+    return makeTermsFacet(label, counts, f[key] ?? [], missingCount);
   }
 
   const row_count = makeRowCountFacet(filtered, selectedRowMin, selectedRowMax);
@@ -358,6 +359,7 @@ export function snapshotSearch(
       contains_pii: termFacet("contains_pii", "Перс.данные"),
       entities: termFacet("entities", "Бизнес сущности"),
       processes: termFacet("processes", "Бизнес-процессы"),
+      key_indicators: termFacet("key_indicators", "Ключевые показатели"),
       data_types: termFacet("data_types", "Тип данных"),
       stewards: termFacet("stewards", "Стьюард данных"),
       layers: termFacet("layers", "Слой"),
@@ -383,6 +385,6 @@ export function snapshotSelection(
 
   return sorted.map((item) => ({
     item,
-    details: allDetails[item.qualified_name] ?? null,
+    details: allDetails[item.object_id ?? item.qualified_name] ?? null,
   }));
 }

@@ -32,7 +32,7 @@ async function catalogSources() {
   const details = Object.fromEntries(
     records.map((record) => {
       const detail = recordToDetails(record);
-      return [detail.qualified_name, detail];
+      return [record.id, detail];
     }),
   );
   return { hits, details };

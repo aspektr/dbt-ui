@@ -93,6 +93,7 @@ CREATE TABLE IF NOT EXISTS catalog_columns (
   UNIQUE(object_id, name)
 );
 
+ALTER TABLE catalog_columns ADD COLUMN IF NOT EXISTS key_indicator_name text;
 ALTER TABLE catalog_columns ADD COLUMN IF NOT EXISTS column_type_id text REFERENCES dictionary_values(id);
 
 CREATE TABLE IF NOT EXISTS object_dictionary_links (
@@ -187,6 +188,7 @@ const seeds: Array<[string, string, string, string, number, boolean]> = [
   ["column-type-fk", "column_type", "FK", "Foreign Key", 70, true],
   ["column-type-dim", "column_type", "Dim", "Dimension", 80, true],
   ["column-type-fct", "column_type", "Fct", "Fact", 90, true],
+  ["column-type-ki", "column_type", "KI", "Key Indicator", 100, true],
   ["type-varchar", "data_type", "varchar", "varchar", 10, true],
   ["type-text", "data_type", "text", "text", 20, true],
   ["type-int", "data_type", "integer", "integer", 30, true],

@@ -272,22 +272,30 @@ async function resolveColumnTypes(
   objectId?: string,
 ) {
   const previous = objectId
-    ? await tx`SELECT id, column_type_id FROM catalog_columns WHERE object_id = ${objectId}`
+    ? await tx`SELECT id, column_type_id, key_indicator_name FROM catalog_columns WHERE object_id = ${objectId}`
     : [];
-  const previousTypes = new Map(previous.map((row) => [String(row.id), row.column_type_id as string | null]));
+  const previousTypes = new Map(previous.map((row) => [String(row.id), row]));
   for (const column of columns) {
-    const previousId = column.id ? previousTypes.get(column.id) ?? null : null;
+    const prior = column.id ? previousTypes.get(column.id) : undefined;
+    const previousId = prior?.column_type_id ?? null;
+    let indicatorName: string | null = null;
     const typeId = column.column_type_id === undefined ? previousId : column.column_type_id;
     if (typeId !== null) {
       if (typeof typeId !== "string" || !typeId.trim()) throw new Error("invalid_column_type");
       const [value] = await tx`
-        SELECT id FROM dictionary_values
+        SELECT code FROM dictionary_values
         WHERE id = ${typeId} AND category = 'column_type'
           AND (is_active = true OR id = ${previousId})
         FOR SHARE
       `;
       if (!value) throw new Error("invalid_column_type");
+      if (value.code === "KI") {
+        const name = column.key_indicator_name === undefined ? prior?.key_indicator_name : column.key_indicator_name;
+        if (typeof name !== "string" || !name.trim()) throw new Error("Укажите название ключевого показателя");
+        indicatorName = name.trim();
+      }
     }
+    column.key_indicator_name = indicatorName;
     column.column_type_id = typeId;
   }
 }
@@ -334,9 +342,9 @@ async function writeChildren(
     const columnId = column.id || randomUUID();
     await tx`
       INSERT INTO catalog_columns
-        (id, object_id, name, description, data_type_id, column_type_id, nullable, contains_pii, ordinal_position)
+        (id, object_id, name, description, data_type_id, column_type_id, key_indicator_name, nullable, contains_pii, ordinal_position)
       VALUES
-        (${columnId}, ${objectId}, ${column.name}, ${column.description}, ${column.data_type_id}, ${column.column_type_id ?? null},
+        (${columnId}, ${objectId}, ${column.name}, ${column.description}, ${column.data_type_id}, ${column.column_type_id ?? null}, ${column.key_indicator_name ?? null},
          ${column.nullable}, ${column.contains_pii}, ${index + 1})
     `;
     for (const test of column.tests) {
@@ -477,6 +485,7 @@ export async function listCatalogObjects(): Promise<CatalogObjectRecord[]> {
           : null,
         nullable: Boolean(column.nullable),
         column_type_id: column.column_type_id ? String(column.column_type_id) : null,
+        key_indicator_name: column.key_indicator_name ?? null,
         column_type: column.column_type_id ? dictionaryMap.get(String(column.column_type_id)) ?? null : null,
         contains_pii: Boolean(column.contains_pii),
         tests: tests

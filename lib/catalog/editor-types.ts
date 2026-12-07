@@ -67,6 +67,7 @@ export type CatalogColumnInput = {
   name: string;
   description: string;
   data_type_id: string | null;
+  key_indicator_name?: string | null;
   column_type_id?: string | null;
   nullable: boolean;
   contains_pii: boolean;

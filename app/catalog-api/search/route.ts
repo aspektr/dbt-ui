@@ -26,6 +26,7 @@ export async function GET(req: Request) {
               contains_pii: [],
               entities: [],
               processes: [],
+              key_indicators: [],
               data_types: [],
               stewards: [],
               layers: [],

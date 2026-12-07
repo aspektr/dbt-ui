@@ -37,6 +37,7 @@ const EMPTY_FILTERS: SearchRequest["filters"] = {
   contains_pii: [],
   entities: [],
   processes: [],
+  key_indicators: [],
   data_types: [],
   stewards: [],
   layers: [],

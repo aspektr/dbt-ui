@@ -14,6 +14,7 @@ const INITIAL_BODY: SearchRequest = {
     contains_pii: [],
     entities: [],
     processes: [],
+    key_indicators: [],
     data_types: [],
     stewards: [],
     layers: [],

@@ -169,7 +169,9 @@ export function ObjectForm({ objectId }: { objectId?: string }) {
   }, [objectId]);
 
   const technicalNameValid = /^[a-z][a-z0-9_]*$/.test(form.technical_name.trim());
-  const canSave = technicalNameValid;
+  const indicatorType = dictionaries?.column_type.find(type => type.code === "KI");
+  const canSave = technicalNameValid && form.columns.every(column =>
+    !indicatorType || column.column_type_id !== indicatorType.id || column.key_indicator_name?.trim());
 
   function update<K extends keyof CatalogObjectInput>(key: K, value: CatalogObjectInput[K]) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -318,7 +320,14 @@ export function ObjectForm({ objectId }: { objectId?: string }) {
                 <CardHeader className="flex-row items-center justify-between py-3"><CardTitle className="text-base">Колонка {index + 1}</CardTitle><Button variant="ghost" size="icon-sm" onClick={() => removeColumn(index)}><Trash2 /><span className="sr-only">Удалить</span></Button></CardHeader>
                 <CardContent className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-2"><Label>Название</Label><Input value={column.name} onChange={(e) => updateColumn(index, { name: e.target.value })} /></div>
-                  <div className="space-y-2"><Label>Тип колонки</Label><DictionarySelect dictionaries={dictionaries} category="column_type" value={column.column_type_id ?? null} onChange={(value) => updateColumn(index, { column_type_id: value })} placeholder="Тип колонки" /></div>
+                  <div className="space-y-2"><Label>Тип колонки</Label><DictionarySelect dictionaries={dictionaries} category="column_type" value={column.column_type_id ?? null} onChange={(value) => updateColumn(index, { column_type_id: value, key_indicator_name: value === indicatorType?.id ? column.key_indicator_name : null })} placeholder="Тип колонки" /></div>
+                  {indicatorType && column.column_type_id === indicatorType.id && (
+                    <div className="space-y-2">
+                      <Label htmlFor={`indicator-${index}`}>Название ключевого показателя *</Label>
+                      <Input id={`indicator-${index}`} required value={column.key_indicator_name ?? ""}
+                        onChange={(e) => updateColumn(index, { key_indicator_name: e.target.value })} />
+                    </div>
+                  )}
                   <div className="space-y-2"><Label>Тип данных</Label><DictionarySelect dictionaries={dictionaries} category="data_type" value={column.data_type_id} onChange={(value) => updateColumn(index, { data_type_id: value })} placeholder="Тип данных" /></div>
                   <div className="space-y-2 md:col-span-2"><Label>Описание поля</Label><Textarea value={column.description} onChange={(e) => updateColumn(index, { description: e.target.value })} /></div>
                   <Label className="flex items-center gap-2 font-normal"><Checkbox checked={column.nullable} onCheckedChange={(checked) => updateColumn(index, { nullable: checked === true })} />Nullable</Label>

@@ -75,6 +75,7 @@ export function recordToDetails(record: CatalogObjectRecord): TableDetails {
     columns: record.columns.map((column, index) => ({
       name: column.name,
       ordinal_position: index + 1,
+      key_indicator_name: column.key_indicator_name ?? null,
       data_type: column.data_type?.label ?? "",
       column_type: column.column_type ? { code: column.column_type.code, label: column.column_type.label } : null,
       nullable: column.nullable,
@@ -176,7 +177,13 @@ export function recordToYaml(record: CatalogObjectRecord) {
         name: column.name,
         ...(column.description ? { description: column.description } : {}),
         ...(column.data_type ? { data_type: column.data_type.code } : {}),
-        config: { meta: { pii: column.contains_pii, ...(column.column_type ? { column_type: column.column_type.code } : {}) } },
+        config: {
+          meta: {
+            pii: column.contains_pii,
+            ...(column.column_type ? { column_type: column.column_type.code } : {}),
+            ...(column.key_indicator_name ? { key_indicator_name: column.key_indicator_name } : {}),
+          },
+        },
         ...(column.tests.length
           ? {
               data_tests: column.tests.map((test) =>
