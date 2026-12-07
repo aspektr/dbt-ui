@@ -1,0 +1,21 @@
+{
+  "generated_at": "2026-08-31T00:00:00Z",
+  "summary": {
+    "tables": {
+      "total": 0,
+      "completed": 0,
+      "failed": 0,
+      "with_pii": 0
+    },
+    "columns": {
+      "total": 0,
+      "with_pii": 0
+    },
+    "domains": 0,
+    "entities": 0,
+    "processes": 0,
+    "last_profiled_at": null
+  },
+  "hits": [],
+  "tables": {}
+}

@@ -1,0 +1,152 @@
+export const DICTIONARY_CATEGORIES = [
+  "row_count_bucket",
+  "row_count_period",
+  "steward",
+  "owner",
+  "tech_user",
+  "layer",
+  "environment",
+  "department",
+  "domain",
+  "entity",
+  "process",
+  "status",
+  "data_type",
+  "column_type",
+  "consumer_type",
+] as const;
+
+export type DictionaryCategory = (typeof DICTIONARY_CATEGORIES)[number];
+
+export function dictionaryHasEmail(category: unknown) {
+  return category === "owner" || category === "steward";
+}
+
+export type DictionaryValue = {
+  id: string;
+  category: DictionaryCategory;
+  code: string;
+  label: string;
+  email?: string | null;
+  sort_order: number;
+  is_active: boolean;
+  is_system: boolean;
+};
+
+export type CatalogTestCode =
+  | "not_null"
+  | "unique"
+  | "accepted_values"
+  | "relationships"
+  | "dbt_utils.expression_is_true"
+  | "dbt_utils.at_least_one"
+  | "dbt_utils.not_constant"
+  | "dbt_utils.not_empty_string"
+  | "dbt_utils.cardinality_equality"
+  | "dbt_utils.not_null_proportion"
+  | "dbt_utils.not_accepted_values"
+  | "dbt_utils.relationships_where"
+  | "dbt_utils.sequential_values"
+  | "dbt_utils.accepted_range";
+
+export type CatalogModelTestCode =
+  | "dbt_utils.equal_rowcount"
+  | "dbt_utils.fewer_rows_than"
+  | "dbt_utils.equality"
+  | "dbt_utils.recency"
+  | "dbt_utils.mutually_exclusive_ranges"
+  | "dbt_utils.unique_combination_of_columns";
+
+export type CatalogModelTestInput = {
+  code: CatalogModelTestCode;
+  arguments?: Record<string, unknown>;
+};
+
+export type CatalogColumnInput = {
+  id?: string;
+  name: string;
+  description: string;
+  data_type_id: string | null;
+  column_type_id?: string | null;
+  nullable: boolean;
+  contains_pii: boolean;
+  tests: Array<{
+    code: CatalogTestCode;
+    arguments?: Record<string, unknown>;
+  }>;
+};
+
+export type CatalogConsumerInput = {
+  consumer_id: string;
+  name: string;
+  type_id: string;
+};
+
+export type ConsumerDirectoryValue = {
+  id: string;
+  name: string;
+  type_id: string;
+  type: DictionaryValue;
+  is_active: boolean;
+};
+
+export type CatalogObjectInput = {
+  name: string;
+  technical_name: string;
+  description: string;
+  row_count_bucket_id: string | null;
+  row_count_period_id?: string | null;
+  steward_id: string | null;
+  owner_id: string | null;
+  tech_user_id?: string | null;
+  layer_id: string | null;
+  environment_id: string | null;
+  department_id: string | null;
+  domain_id: string | null;
+  status_id: string | null;
+  contains_pii: boolean;
+  contains_confidential_data: boolean;
+  entity_ids: string[];
+  process_ids: string[];
+  consumers: CatalogConsumerInput[];
+  model_tests: CatalogModelTestInput[];
+  columns: CatalogColumnInput[];
+};
+
+export type CatalogColumnRecord = CatalogColumnInput & {
+  data_type: DictionaryValue | null;
+  column_type_id: string | null;
+  column_type: DictionaryValue | null;
+};
+
+export type CatalogObjectRecord = Omit<CatalogObjectInput, "columns"> & {
+  row_count_period_id: string | null;
+  tech_user_id: string | null;
+  id: string;
+  version: number;
+  created_at: string;
+  updated_at: string;
+  dictionaries: Partial<Record<DictionaryCategory, DictionaryValue>>;
+  entities: DictionaryValue[];
+  processes: DictionaryValue[];
+  consumer_records: Array<CatalogConsumerInput & { id: string; type: DictionaryValue }>;
+  columns: CatalogColumnRecord[];
+};
+
+export const DICTIONARY_LABELS: Record<DictionaryCategory, string> = {
+  row_count_bucket: "Количество новых строк",
+  row_count_period: "Периоды поступления строк",
+  steward: "Стьюарды данных",
+  owner: "Владельцы",
+  tech_user: "Учетные записи airflow",
+  layer: "Слои",
+  environment: "Среды",
+  department: "Технологический стек",
+  domain: "Домены",
+  entity: "Справочные сущности",
+  process: "Бизнес-процессы",
+  status: "Статусы",
+  data_type: "Типы данных",
+  column_type: "Типы колонок",
+  consumer_type: "Типы потребителей",
+};

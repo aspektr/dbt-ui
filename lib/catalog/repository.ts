@@ -1,0 +1,567 @@
+import { randomUUID } from "node:crypto";
+import { dictionaryHasEmail } from "@/lib/catalog/editor-types";
+import type postgres from "postgres";
+import { ensureDatabase, sql } from "@/lib/db";
+import type {
+  CatalogColumnInput,
+  ConsumerDirectoryValue,
+  CatalogObjectInput,
+  CatalogObjectRecord,
+  DictionaryCategory,
+  DictionaryValue,
+} from "@/lib/catalog/editor-types";
+
+type Row = Record<string, unknown>;
+
+function asJson(value: unknown): postgres.JSONValue {
+  return JSON.parse(JSON.stringify(value)) as postgres.JSONValue;
+}
+
+function asDictionary(row: Row): DictionaryValue {
+  return {
+    id: String(row.id),
+    category: String(row.category) as DictionaryCategory,
+    code: String(row.code),
+    label: String(row.label),
+    ...(dictionaryHasEmail(row.category) ? { email: row.email ? String(row.email) : null } : {}),
+    sort_order: Number(row.sort_order),
+    is_active: Boolean(row.is_active),
+    is_system: Boolean(row.is_system),
+  };
+}
+
+export async function listDictionaryValues(includeInactive = false) {
+  await ensureDatabase();
+  const rows = includeInactive
+    ? await sql`SELECT * FROM dictionary_values ORDER BY category, sort_order, label`
+    : await sql`SELECT * FROM dictionary_values WHERE is_active = true ORDER BY category, sort_order, label`;
+  return rows.map((row) => asDictionary(row as Row));
+}
+
+function validateContactEmail(value: unknown) {
+  const email = typeof value === "string" ? value.trim() : "";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new Error("Укажите корректный адрес электронной почты");
+  }
+  return email;
+}
+
+export async function createDictionaryValue(input: {
+  category: DictionaryCategory;
+  code: string;
+  label: string;
+  email?: string | null;
+}) {
+  await ensureDatabase();
+  const code = input.category === "layer"
+    ? input.code.trim().toLowerCase()
+    : input.code.trim();
+  const label = input.label.trim();
+  if (!code || !label) throw new Error("code_and_label_required");
+  const email = dictionaryHasEmail(input.category) ? validateContactEmail(input.email) : null;
+  const [row] = await sql`
+    INSERT INTO dictionary_values (id, category, code, label, email, sort_order)
+    VALUES (
+      ${randomUUID()}, ${input.category}, ${code}, ${label}, ${email},
+      COALESCE((SELECT max(sort_order) + 10 FROM dictionary_values WHERE category = ${input.category}), 10)
+    )
+    RETURNING *
+  `;
+  return asDictionary(row as Row);
+}
+
+export async function updateDictionaryValue(
+  id: string,
+  input: { email?: string | null; label?: string; is_active?: boolean; sort_order?: number },
+) {
+  await ensureDatabase();
+  const [existing] = await sql`SELECT * FROM dictionary_values WHERE id = ${id}`;
+  if (!existing) throw new Error("not_found");
+  const label = input.label?.trim() || String(existing.label);
+  const email = dictionaryHasEmail(existing.category) && input.email !== undefined
+    ? validateContactEmail(input.email) : null;
+  const active = input.is_active ?? Boolean(existing.is_active);
+  const order = Number.isFinite(input.sort_order)
+    ? Number(input.sort_order)
+    : Number(existing.sort_order);
+  const [row] = await sql`
+    UPDATE dictionary_values
+    SET email = COALESCE(${email}, email), label = ${label}, is_active = ${active}, sort_order = ${order}, updated_at = now()
+    WHERE id = ${id}
+    RETURNING *
+  `;
+  return asDictionary(row as Row);
+}
+
+function asConsumer(row: Row): ConsumerDirectoryValue {
+  return {
+    id: String(row.id),
+    name: String(row.name),
+    type_id: String(row.type_id),
+    is_active: Boolean(row.is_active),
+    type: asDictionary({
+      id: row.type_id,
+      category: row.type_category,
+      code: row.type_code,
+      label: row.type_label,
+      sort_order: row.type_sort_order,
+      is_active: row.type_is_active,
+      is_system: row.type_is_system,
+    }),
+  };
+}
+
+export async function listConsumers(includeInactive = false) {
+  await ensureDatabase();
+  const rows = await sql`
+    SELECT
+      c.*,
+      d.category AS type_category,
+      d.code AS type_code,
+      d.label AS type_label,
+      d.sort_order AS type_sort_order,
+      d.is_active AS type_is_active,
+      d.is_system AS type_is_system
+    FROM consumers c
+    JOIN dictionary_values d ON d.id = c.type_id AND d.category = 'consumer_type'
+    WHERE ${includeInactive} OR c.is_active = true
+    ORDER BY d.sort_order, c.name
+  `;
+  return rows.map((row) => asConsumer(row as Row));
+}
+
+export async function createConsumer(input: { name: string; type_id: string }) {
+  await ensureDatabase();
+  const name = input.name?.trim();
+  if (!name || !input.type_id) throw new Error("name_and_type_required");
+  const [type] = await sql`
+    SELECT id FROM dictionary_values
+    WHERE id = ${input.type_id} AND category = 'consumer_type' AND is_active = true
+  `;
+  if (!type) throw new Error("invalid_consumer_type");
+  const id = randomUUID();
+  await sql`
+    INSERT INTO consumers (id, name, type_id)
+    VALUES (${id}, ${name}, ${input.type_id})
+  `;
+  return (await listConsumers(true)).find((consumer) => consumer.id === id);
+}
+
+export async function updateConsumer(
+  id: string,
+  input: { name?: string; type_id?: string; is_active?: boolean },
+) {
+  await ensureDatabase();
+  const [existing] = await sql`SELECT * FROM consumers WHERE id = ${id}`;
+  if (!existing) throw new Error("not_found");
+  const name = input.name?.trim() || String(existing.name);
+  const typeId = input.type_id || String(existing.type_id);
+  const active = input.is_active ?? Boolean(existing.is_active);
+  const [type] = await sql`
+    SELECT id FROM dictionary_values
+    WHERE id = ${typeId} AND category = 'consumer_type'
+  `;
+  if (!type) throw new Error("invalid_consumer_type");
+  await sql`
+    UPDATE consumers
+    SET name = ${name}, type_id = ${typeId}, is_active = ${active}
+    WHERE id = ${id}
+  `;
+  return (await listConsumers(true)).find((consumer) => consumer.id === id);
+}
+
+function normalizeInput(input: CatalogObjectInput): CatalogObjectInput {
+  if (input.row_count_period_id !== undefined && input.row_count_period_id !== null
+    && (typeof input.row_count_period_id !== "string" || !input.row_count_period_id.trim())) {
+    throw new Error("invalid_row_count_period");
+  }
+  if (input.contains_confidential_data !== undefined && typeof input.contains_confidential_data !== "boolean") {
+    throw new Error("invalid_contains_confidential_data");
+  }
+  const technical_name = input.technical_name?.trim();
+  if (!technical_name) throw new Error("technical_name_required");
+  if (!/^[a-z][a-z0-9_]*$/.test(technical_name)) {
+    throw new Error("invalid_technical_name");
+  }
+  const name = input.name?.trim() || technical_name;
+  const columns = (input.columns ?? []).map((column, index) => ({
+    ...column,
+    name: column.name.trim(),
+    description: column.description?.trim() ?? "",
+    tests: (column.tests ?? []).map((test) => ({
+      ...test,
+      arguments:
+        (test.code === "accepted_values" || test.code === "dbt_utils.not_accepted_values")
+          && Array.isArray(test.arguments?.values)
+          ? {
+              ...test.arguments,
+              values: test.arguments.values
+                .map((value) => String(value).trim())
+                .filter(Boolean),
+            }
+          : test.arguments ?? {},
+    })),
+    ordinal_position: index + 1,
+  }));
+  if (columns.some((column) => !column.name)) throw new Error("column_name_required");
+  if (new Set(columns.map((column) => column.name.toLowerCase())).size !== columns.length) {
+    throw new Error("duplicate_column_name");
+  }
+  const consumers = (input.consumers ?? []).filter(
+    (consumer) => consumer.consumer_id && consumer.type_id,
+  );
+  if (new Set(consumers.map((consumer) => consumer.consumer_id)).size !== consumers.length) {
+    throw new Error("duplicate_consumer");
+  }
+  const model_tests = (input.model_tests ?? []).map((test) => ({
+    ...test,
+    arguments: test.arguments ?? {},
+  }));
+  if (new Set(model_tests.map((test) => test.code)).size !== model_tests.length) {
+    throw new Error("duplicate_model_test");
+  }
+  return {
+    ...input,
+    name,
+    technical_name,
+    description: input.description?.trim() ?? "",
+    entity_ids: Array.from(new Set(input.entity_ids ?? [])),
+    process_ids: Array.from(new Set(input.process_ids ?? [])),
+    consumers,
+    model_tests,
+    columns,
+  };
+}
+
+async function validateRowCountPeriod(
+  tx: postgres.TransactionSql,
+  periodId: string | null | undefined,
+  existingId: string | null = null,
+) {
+  if (periodId == null) return;
+  const [period] = await tx`
+    SELECT id FROM dictionary_values
+    WHERE id = ${periodId} AND category = 'row_count_period'
+      AND (is_active = true OR id = ${existingId})
+    FOR SHARE
+  `;
+  if (!period) throw new Error("invalid_row_count_period");
+}
+
+async function validateTechUser(
+  tx: postgres.TransactionSql,
+  techUserId: string | null | undefined,
+  existingId: string | null = null,
+) {
+  if (techUserId == null) return;
+  if (typeof techUserId !== "string" || !techUserId.trim()) {
+    throw new Error("invalid_tech_user");
+  }
+  const [value] = await tx`
+    SELECT id FROM dictionary_values
+    WHERE id = ${techUserId} AND category = 'tech_user'
+      AND (is_active = true OR id = ${existingId})
+    FOR SHARE
+  `;
+  if (!value) throw new Error("invalid_tech_user");
+}
+
+async function resolveColumnTypes(
+  tx: postgres.TransactionSql,
+  columns: CatalogColumnInput[],
+  objectId?: string,
+) {
+  const previous = objectId
+    ? await tx`SELECT id, column_type_id FROM catalog_columns WHERE object_id = ${objectId}`
+    : [];
+  const previousTypes = new Map(previous.map((row) => [String(row.id), row.column_type_id as string | null]));
+  for (const column of columns) {
+    const previousId = column.id ? previousTypes.get(column.id) ?? null : null;
+    const typeId = column.column_type_id === undefined ? previousId : column.column_type_id;
+    if (typeId !== null) {
+      if (typeof typeId !== "string" || !typeId.trim()) throw new Error("invalid_column_type");
+      const [value] = await tx`
+        SELECT id FROM dictionary_values
+        WHERE id = ${typeId} AND category = 'column_type'
+          AND (is_active = true OR id = ${previousId})
+        FOR SHARE
+      `;
+      if (!value) throw new Error("invalid_column_type");
+    }
+    column.column_type_id = typeId;
+  }
+}
+
+async function writeChildren(
+  tx: postgres.TransactionSql,
+  objectId: string,
+  input: CatalogObjectInput,
+) {
+  for (const [kind, ids] of [
+    ["entity", input.entity_ids],
+    ["process", input.process_ids],
+  ] as const) {
+    for (const dictionaryId of ids) {
+      await tx`
+        INSERT INTO object_dictionary_links (object_id, dictionary_value_id, kind)
+        VALUES (${objectId}, ${dictionaryId}, ${kind})
+        ON CONFLICT DO NOTHING
+      `;
+    }
+  }
+
+  for (const consumer of input.consumers) {
+    const [existing] = await tx`
+      SELECT id FROM consumers
+      WHERE id = ${consumer.consumer_id} AND type_id = ${consumer.type_id}
+    `;
+    if (!existing) throw new Error("invalid_consumer");
+    await tx`
+      INSERT INTO object_consumers (object_id, consumer_id)
+      VALUES (${objectId}, ${consumer.consumer_id}) ON CONFLICT DO NOTHING
+    `;
+  }
+
+  for (const test of input.model_tests) {
+    await tx`
+      INSERT INTO model_tests (id, object_id, test_code, arguments)
+      VALUES (${randomUUID()}, ${objectId}, ${test.code}, ${sql.json(asJson(test.arguments ?? {}))})
+    `;
+  }
+
+  for (let index = 0; index < input.columns.length; index += 1) {
+    const column = input.columns[index] as CatalogColumnInput;
+    const columnId = column.id || randomUUID();
+    await tx`
+      INSERT INTO catalog_columns
+        (id, object_id, name, description, data_type_id, column_type_id, nullable, contains_pii, ordinal_position)
+      VALUES
+        (${columnId}, ${objectId}, ${column.name}, ${column.description}, ${column.data_type_id}, ${column.column_type_id ?? null},
+         ${column.nullable}, ${column.contains_pii}, ${index + 1})
+    `;
+    for (const test of column.tests) {
+      await tx`
+        INSERT INTO column_tests (id, column_id, test_code, arguments)
+        VALUES (${randomUUID()}, ${columnId}, ${test.code}, ${sql.json(asJson(test.arguments ?? {}))})
+      `;
+    }
+  }
+}
+
+export async function createCatalogObject(rawInput: CatalogObjectInput) {
+  await ensureDatabase();
+  const input = normalizeInput(rawInput);
+  const id = randomUUID();
+  await sql.begin(async (tx) => {
+    await validateRowCountPeriod(tx, input.row_count_period_id);
+    await validateTechUser(tx, input.tech_user_id);
+    await resolveColumnTypes(tx, input.columns);
+    await tx`
+      INSERT INTO catalog_objects (
+        id, name, technical_name, description, row_count_bucket_id, row_count_period_id,
+        steward_id, owner_id, layer_id, environment_id, department_id, domain_id,
+        status_id, contains_pii, contains_confidential_data, tech_user_id
+      ) VALUES (
+        ${id}, ${input.name}, ${input.technical_name}, ${input.description},
+        ${input.row_count_bucket_id}, ${input.row_count_period_id ?? null}, ${input.steward_id}, ${input.owner_id}, ${input.layer_id},
+        ${input.environment_id}, ${input.department_id}, ${input.domain_id}, ${input.status_id},
+        ${input.contains_pii}, ${input.contains_confidential_data ?? false}, ${input.tech_user_id ?? null}
+      )
+    `;
+    await writeChildren(tx, id, input);
+    await tx`
+      INSERT INTO audit_log (entity_type, entity_id, action, payload)
+      VALUES ('catalog_object', ${id}, 'create', ${sql.json(asJson({ name: input.name, technical_name: input.technical_name }))})
+    `;
+  });
+  return getCatalogObject(id);
+}
+
+export async function updateCatalogObject(id: string, rawInput: CatalogObjectInput) {
+  await ensureDatabase();
+  const input = normalizeInput(rawInput);
+  await sql.begin(async (tx) => {
+    const [existing] = await tx`
+      SELECT row_count_period_id, tech_user_id FROM catalog_objects
+      WHERE id = ${id} AND deleted_at IS NULL FOR UPDATE
+    `;
+    if (!existing) throw new Error("not_found");
+    await validateRowCountPeriod(tx, input.row_count_period_id, existing.row_count_period_id);
+    await validateTechUser(tx, input.tech_user_id, existing.tech_user_id);
+    await resolveColumnTypes(tx, input.columns, id);
+    const result = await tx`
+      UPDATE catalog_objects SET
+        name = ${input.name}, technical_name = ${input.technical_name}, description = ${input.description},
+        row_count_bucket_id = ${input.row_count_bucket_id},
+        row_count_period_id = CASE WHEN ${input.row_count_period_id !== undefined}
+          THEN ${input.row_count_period_id ?? null}::text ELSE row_count_period_id END,
+        tech_user_id = CASE WHEN ${input.tech_user_id !== undefined}
+          THEN ${input.tech_user_id ?? null}::text ELSE tech_user_id END,
+        steward_id = ${input.steward_id}, owner_id = ${input.owner_id}, layer_id = ${input.layer_id},
+        environment_id = ${input.environment_id}, department_id = ${input.department_id},
+        domain_id = ${input.domain_id}, status_id = ${input.status_id},
+        contains_confidential_data = COALESCE(${input.contains_confidential_data ?? null}::boolean, contains_confidential_data),
+        contains_pii = ${input.contains_pii}, version = version + 1, updated_at = now()
+      WHERE id = ${id} AND deleted_at IS NULL
+      RETURNING id
+    `;
+    if (!result.length) throw new Error("not_found");
+    await tx`DELETE FROM object_dictionary_links WHERE object_id = ${id}`;
+    await tx`DELETE FROM object_consumers WHERE object_id = ${id}`;
+    await tx`DELETE FROM model_tests WHERE object_id = ${id}`;
+    await tx`DELETE FROM catalog_columns WHERE object_id = ${id}`;
+    await writeChildren(tx, id, input);
+    await tx`
+      INSERT INTO audit_log (entity_type, entity_id, action, payload)
+      VALUES ('catalog_object', ${id}, 'update', ${sql.json(asJson({ name: input.name, technical_name: input.technical_name }))})
+    `;
+  });
+  return getCatalogObject(id);
+}
+
+export async function deleteCatalogObject(id: string) {
+  await ensureDatabase();
+  return sql.begin(async (tx) => {
+    const [object] = await tx`
+      UPDATE catalog_objects
+      SET deleted_at = now(), updated_at = now(), version = version + 1
+      WHERE id = ${id} AND deleted_at IS NULL
+      RETURNING id, name, technical_name, deleted_at
+    `;
+    if (!object) throw new Error("not_found");
+
+    const result = {
+      id: String(object.id),
+      name: String(object.name),
+      technical_name: String(object.technical_name),
+      deleted_at: new Date(String(object.deleted_at)).toISOString(),
+    };
+    await tx`
+      INSERT INTO audit_log (entity_type, entity_id, action, payload)
+      VALUES ('catalog_object', ${id}, 'delete', ${sql.json(asJson(result))})
+    `;
+    return result;
+  });
+}
+
+export async function listCatalogObjects(): Promise<CatalogObjectRecord[]> {
+  await ensureDatabase();
+  const [objects, dictionaries, columns, tests, modelTests, links, consumerRows] = await Promise.all([
+    sql`SELECT * FROM catalog_objects WHERE deleted_at IS NULL ORDER BY updated_at DESC`,
+    sql`SELECT * FROM dictionary_values`,
+    sql`SELECT * FROM catalog_columns ORDER BY object_id, ordinal_position`,
+    sql`SELECT * FROM column_tests ORDER BY column_id, id`,
+    sql`SELECT * FROM model_tests ORDER BY object_id, id`,
+    sql`SELECT * FROM object_dictionary_links ORDER BY object_id, kind`,
+    sql`
+      SELECT oc.object_id, c.id, c.name, c.type_id
+      FROM object_consumers oc JOIN consumers c ON c.id = oc.consumer_id
+      ORDER BY c.name
+    `,
+  ]);
+  const dictionaryMap = new Map(
+    dictionaries.map((row) => [String(row.id), asDictionary(row as Row)]),
+  );
+
+  return objects.map((object) => {
+    const objectId = String(object.id);
+    const objectColumns = columns
+      .filter((column) => String(column.object_id) === objectId)
+      .map((column) => ({
+        id: String(column.id),
+        name: String(column.name),
+        description: String(column.description ?? ""),
+        data_type_id: column.data_type_id ? String(column.data_type_id) : null,
+        data_type: column.data_type_id
+          ? dictionaryMap.get(String(column.data_type_id)) ?? null
+          : null,
+        nullable: Boolean(column.nullable),
+        column_type_id: column.column_type_id ? String(column.column_type_id) : null,
+        column_type: column.column_type_id ? dictionaryMap.get(String(column.column_type_id)) ?? null : null,
+        contains_pii: Boolean(column.contains_pii),
+        tests: tests
+          .filter((test) => String(test.column_id) === String(column.id))
+          .map((test) => ({
+            code: String(test.test_code) as CatalogColumnInput["tests"][number]["code"],
+            arguments: (test.arguments ?? {}) as Record<string, unknown>,
+          })),
+      }));
+    const objectLinks = links.filter((link) => String(link.object_id) === objectId);
+    const entities = objectLinks
+      .filter((link) => link.kind === "entity")
+      .map((link) => dictionaryMap.get(String(link.dictionary_value_id)))
+      .filter((value): value is DictionaryValue => Boolean(value));
+    const processes = objectLinks
+      .filter((link) => link.kind === "process")
+      .map((link) => dictionaryMap.get(String(link.dictionary_value_id)))
+      .filter((value): value is DictionaryValue => Boolean(value));
+    const objectConsumers = consumerRows
+      .filter((consumer) => String(consumer.object_id) === objectId)
+      .map((consumer) => ({
+        id: String(consumer.id),
+        consumer_id: String(consumer.id),
+        name: String(consumer.name),
+        type_id: String(consumer.type_id),
+        type: dictionaryMap.get(String(consumer.type_id)) as DictionaryValue,
+      }));
+    const dictionaryIds: Array<[DictionaryCategory, unknown]> = [
+      ["row_count_bucket", object.row_count_bucket_id],
+      ["row_count_period", object.row_count_period_id],
+      ["steward", object.steward_id],
+      ["owner", object.owner_id],
+      ["tech_user", object.tech_user_id],
+      ["layer", object.layer_id],
+      ["environment", object.environment_id],
+      ["department", object.department_id],
+      ["domain", object.domain_id],
+      ["status", object.status_id],
+    ];
+    const resolved: CatalogObjectRecord["dictionaries"] = {};
+    for (const [category, value] of dictionaryIds) {
+      if (value) resolved[category] = dictionaryMap.get(String(value));
+    }
+    return {
+      id: objectId,
+      name: String(object.name),
+      technical_name: String(object.technical_name),
+      description: String(object.description ?? ""),
+      row_count_bucket_id: object.row_count_bucket_id ? String(object.row_count_bucket_id) : null,
+      row_count_period_id: object.row_count_period_id ? String(object.row_count_period_id) : null,
+      steward_id: object.steward_id ? String(object.steward_id) : null,
+      owner_id: object.owner_id ? String(object.owner_id) : null,
+      tech_user_id: object.tech_user_id ? String(object.tech_user_id) : null,
+      layer_id: object.layer_id ? String(object.layer_id) : null,
+      environment_id: object.environment_id ? String(object.environment_id) : null,
+      department_id: object.department_id ? String(object.department_id) : null,
+      domain_id: object.domain_id ? String(object.domain_id) : null,
+      status_id: object.status_id ? String(object.status_id) : null,
+      contains_pii: Boolean(object.contains_pii),
+      contains_confidential_data: Boolean(object.contains_confidential_data),
+      entity_ids: entities.map((value) => value.id),
+      process_ids: processes.map((value) => value.id),
+      consumers: objectConsumers.map(({ consumer_id, name, type_id }) => ({ consumer_id, name, type_id })),
+      model_tests: modelTests
+        .filter((test) => String(test.object_id) === objectId)
+        .map((test) => ({
+          code: String(test.test_code) as CatalogObjectInput["model_tests"][number]["code"],
+          arguments: (test.arguments ?? {}) as Record<string, unknown>,
+        })),
+      columns: objectColumns,
+      version: Number(object.version),
+      created_at: new Date(String(object.created_at)).toISOString(),
+      updated_at: new Date(String(object.updated_at)).toISOString(),
+      dictionaries: resolved,
+      entities,
+      processes,
+      consumer_records: objectConsumers,
+    };
+  });
+}
+
+export async function getCatalogObject(id: string) {
+  return (await listCatalogObjects()).find((object) => object.id === id) ?? null;
+}
+
+export async function findCatalogObject(name: string) {
+  return (await listCatalogObjects()).find((object) => object.name === name) ?? null;
+}

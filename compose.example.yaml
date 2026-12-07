@@ -1,0 +1,45 @@
+services:
+  web:
+    build:
+      context: .
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGDATABASE: dbt_ui
+      PGUSER: dbt_ui
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      SITE_URL: ${SITE_URL:-http://localhost:8003}
+      DASHBOARD_URL: ${DASHBOARD_URL:-}
+      DBT_VALIDATOR_URL: http://dbt-validator:8080
+    depends_on:
+      db:
+        condition: service_healthy
+      dbt-validator:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8003:3000"
+
+  dbt-validator:
+    build:
+      context: ./validator
+    restart: unless-stopped
+    expose:
+      - "8080"
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: dbt_ui
+      POSTGRES_USER: dbt_ui
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - dbt_ui_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dbt_ui -d dbt_ui"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  dbt_ui_data:

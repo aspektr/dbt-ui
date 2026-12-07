@@ -1,0 +1,104 @@
+import type {
+  CatalogObjectInput,
+  CatalogObjectRecord,
+  ConsumerDirectoryValue,
+  DictionaryCategory,
+  DictionaryValue,
+} from "@/lib/catalog/editor-types";
+
+export type DictionaryMap = Record<DictionaryCategory, DictionaryValue[]>;
+import type { SystemLink, SystemLinkCode } from "./system-links";
+
+export function getSystemLinks() {
+  return request<SystemLink[]>("/catalog-api/links", { cache: "no-store" });
+}
+
+export function patchSystemLink(code: SystemLinkCode, url: string | null) {
+  return request<SystemLink>(`/catalog-api/links/${code}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ url }),
+  });
+}
+
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(url, init);
+  const body = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(body?.message || body?.error || `HTTP ${response.status}`);
+  }
+  return body as T;
+}
+
+export function getDictionaries(includeInactive = false) {
+  return request<DictionaryMap>(`/catalog-api/dictionaries${includeInactive ? "?all=true" : ""}`);
+}
+
+export function addDictionaryValue(input: {
+  category: DictionaryCategory;
+  code: string;
+  label: string;
+  email?: string | null;
+}) {
+  return request<DictionaryValue>("/catalog-api/dictionaries", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+}
+
+export function patchDictionaryValue(id: string, input: Partial<DictionaryValue>) {
+  return request<DictionaryValue>(`/catalog-api/dictionaries/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+}
+
+export function getConsumers(includeInactive = false) {
+  return request<ConsumerDirectoryValue[]>(
+    `/catalog-api/consumers${includeInactive ? "?all=true" : ""}`,
+  );
+}
+
+export function addConsumer(input: { name: string; type_id: string }) {
+  return request<ConsumerDirectoryValue>("/catalog-api/consumers", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+}
+
+export function patchConsumer(
+  id: string,
+  input: { name?: string; type_id?: string; is_active?: boolean },
+) {
+  return request<ConsumerDirectoryValue>(`/catalog-api/consumers/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+}
+
+export function getCatalogObject(id: string) {
+  return request<CatalogObjectRecord>(`/catalog-api/objects/${id}`);
+}
+
+export function getCatalogObjects() {
+  return request<CatalogObjectRecord[]>("/catalog-api/objects");
+}
+
+export function saveCatalogObject(input: CatalogObjectInput, id?: string) {
+  return request<CatalogObjectRecord>(id ? `/catalog-api/objects/${id}` : "/catalog-api/objects", {
+    method: id ? "PATCH" : "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+}
+
+export function deleteCatalogObject(id: string) {
+  return request<{ id: string; name: string; technical_name: string; deleted_at: string }>(
+    `/catalog-api/objects/${id}`,
+    { method: "DELETE" },
+  );
+}

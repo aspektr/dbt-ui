@@ -1,0 +1,136 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Plus } from "lucide-react";
+import { AppHeader } from "@/components/catalog/app-header";
+import { ConsumerManager } from "@/components/catalog/consumer-manager";
+import { SystemLinksManager } from "@/components/catalog/system-links-manager";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import {
+  DICTIONARY_CATEGORIES,
+  DICTIONARY_LABELS,
+  dictionaryHasEmail,
+  type DictionaryCategory,
+} from "@/lib/catalog/editor-types";
+import {
+  addDictionaryValue,
+  getDictionaries,
+  patchDictionaryValue,
+  type DictionaryMap,
+} from "@/lib/catalog/editor-client";
+
+export function DictionaryManager() {
+  const [section, setSection] = useState<DictionaryCategory | "consumers" | "links">("steward");
+  const [data, setData] = useState<DictionaryMap | null>(null);
+  const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
+  const [label, setLabel] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const category = section === "consumers" || section === "links" ? null : section;
+
+  const hasEmail = dictionaryHasEmail(category);
+
+  function reload() {
+    return getDictionaries(true).then(setData);
+  }
+
+  useEffect(() => {
+    reload().catch((reason) => setError(reason instanceof Error ? reason.message : "Ошибка загрузки"));
+  }, []);
+
+  async function add() {
+    if (!category) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await addDictionaryValue({ category, code, label, ...(hasEmail ? { email } : {}) });
+      setEmail("");
+      setCode("");
+      setLabel("");
+      await reload();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Не удалось добавить значение");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <main className="min-h-screen bg-background text-foreground">
+      <div className="mx-auto max-w-5xl space-y-6 p-4 md:p-6">
+        <AppHeader />
+        <div><h1 className="text-2xl font-semibold">Справочники</h1><p className="mt-1 text-sm text-muted-foreground">Значения используются в формах создания и фильтрах каталога.</p></div>
+        {error ? <Alert variant="destructive"><AlertTitle>Ошибка</AlertTitle><AlertDescription>{error}</AlertDescription></Alert> : null}
+        <Card>
+          <CardHeader><CardTitle>Тип справочника</CardTitle></CardHeader>
+          <CardContent>
+            <Select
+              value={section}
+              onValueChange={(value) => {
+                setSection(value as DictionaryCategory | "consumers" | "links");
+                setEmail("");
+                setCode("");
+                setLabel("");
+                setError(null);
+              }}
+            >
+              <SelectTrigger className="w-full md:w-96"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {DICTIONARY_CATEGORIES.map((key) => <SelectItem key={key} value={key}>{DICTIONARY_LABELS[key]}</SelectItem>)}
+                <SelectItem value="consumers">Потребители</SelectItem>
+                <SelectItem value="links">Ссылки</SelectItem>
+              </SelectContent>
+            </Select>
+          </CardContent>
+        </Card>
+        {category ? (
+          <>
+            <Card>
+              <CardHeader><CardTitle>Новое значение</CardTitle><CardDescription>Code используется в API и будущем dbt YAML, label отображается пользователям.</CardDescription></CardHeader>
+              <CardContent className="grid gap-3 md:grid-cols-[1fr_1fr_auto] md:items-end">
+                <div className="space-y-2"><Label htmlFor="code">Code</Label><Input id="code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="customer_domain" /></div>
+                <div className="space-y-2"><Label htmlFor="label">Название</Label><Input id="label" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Клиенты" /></div>
+                {hasEmail && <div className="space-y-2"><Label htmlFor="email">Электронная почта</Label><Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></div>}
+                <Button disabled={(hasEmail && !email.trim()) || !code.trim() || !label.trim() || saving} onClick={add}><Plus />Добавить</Button>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader><CardTitle>{DICTIONARY_LABELS[category]}</CardTitle></CardHeader>
+              <CardContent className="space-y-2">
+                {(data?.[category] ?? []).map((item) => (
+                  <div key={item.id} className="grid gap-3 rounded-lg border border-border p-3 md:grid-cols-[1fr_1fr_auto] md:items-center">
+                    <div><div className="font-medium">{item.label}</div><div className="text-xs text-muted-foreground">{item.code}{item.is_system ? " · системное" : ""}</div></div>
+                    <Input defaultValue={item.label} onBlur={async (e) => { if (e.target.value.trim() !== item.label) { await patchDictionaryValue(item.id, { label: e.target.value }); await reload(); } }} />
+                    {hasEmail && (
+                      <Input type="email" required aria-label={`Электронная почта — ${item.label}`} placeholder="Электронная почта"
+                        defaultValue={item.email ?? ""} onBlur={async (event) => {
+                          const value = event.currentTarget.value.trim();
+                          if (value === item.email) return;
+                          try {
+                            await patchDictionaryValue(item.id, { email: value });
+                            setError(null);
+                            await reload();
+                          } catch (reason) {
+                            setError(reason instanceof Error ? reason.message : "Не удалось сохранить почту");
+                          }
+                        }} />
+                    )}
+                    <div className="flex items-center gap-2"><Label htmlFor={`active-${item.id}`} className="font-normal">Активно</Label><Switch id={`active-${item.id}`} checked={item.is_active} onCheckedChange={async (checked) => { await patchDictionaryValue(item.id, { is_active: checked }); await reload(); }} /></div>
+                  </div>
+                ))}
+                {(data?.[category] ?? []).length === 0 ? <p className="text-sm text-muted-foreground">Нет значений.</p> : null}
+              </CardContent>
+            </Card>
+          </>
+        ) : section === "links" ? <SystemLinksManager /> : <ConsumerManager />}
+      </div>
+    </main>
+  );
+}
