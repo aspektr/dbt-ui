@@ -2,6 +2,8 @@ services:
   web:
     build:
       context: .
+      args:
+        ONYX_WEBAPP_BASE_PATH: ${ONYX_WEBAPP_BASE_PATH:-}
     restart: unless-stopped
     environment:
       PGHOST: db
@@ -9,6 +11,12 @@ services:
       PGUSER: dbt_ui
       PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       SITE_URL: ${SITE_URL:-http://localhost:8003}
+      LOCAL_ADMIN_PASSWORD: ${LOCAL_ADMIN_PASSWORD:-}
+      KEYCLOAK_ISSUER: ${KEYCLOAK_ISSUER:-}
+      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-}
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:-}
+      KEYCLOAK_DEV_HTTP: ${KEYCLOAK_DEV_HTTP:-false}
+      ONYX_WEBAPP_BASE_PATH: ${ONYX_WEBAPP_BASE_PATH:-}
       DASHBOARD_URL: ${DASHBOARD_URL:-}
       DBT_VALIDATOR_URL: http://dbt-validator:8080
     depends_on:
@@ -18,6 +26,24 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:8003:3000"
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.6.3
+    profiles: ["keycloak"]
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_HOSTNAME: http://keycloak.localhost:8180
+      KC_HTTP_PORT: "8180"
+      CATALOG_CALLBACK: ${SITE_URL:-http://localhost:8003}${ONYX_WEBAPP_BASE_PATH:-}/auth/callback
+      CATALOG_SECRET: ${KEYCLOAK_CLIENT_SECRET:-}
+      DEMO_PASSWORD: ${KEYCLOAK_TEST_PASSWORD:-}
+    volumes:
+      - ./deploy/keycloak/catalog-realm.json:/opt/keycloak/data/import/catalog-realm.json:ro
+    ports:
+      - "127.0.0.1:8180:8180"
+    networks:
+      default:
+        aliases: [keycloak.localhost]
 
   dbt-validator:
     build:

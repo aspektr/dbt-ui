@@ -1,3 +1,4 @@
+import { authorize } from "@/lib/auth/session";
 import { NextResponse } from "next/server";
 import type { CatalogObjectInput } from "@/lib/catalog/editor-types";
 import { createCatalogObject, listCatalogObjects } from "@/lib/catalog/repository";
@@ -14,6 +15,8 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const denied = await authorize(req, "editor");
+  if (denied) return denied;
   try {
     const input = (await req.json()) as CatalogObjectInput;
     return NextResponse.json(await createCatalogObject(input), { status: 201 });

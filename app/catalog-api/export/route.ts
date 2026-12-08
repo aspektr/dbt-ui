@@ -1,3 +1,4 @@
+import { authorize } from "@/lib/auth/session";
 import { NextResponse } from "next/server";
 import type { SearchRequest } from "@/lib/catalog/types";
 import { selectAllCatalog } from "@/lib/catalog/catalog-search";
@@ -18,6 +19,8 @@ function isSearchRequest(value: unknown): value is SearchRequest {
 }
 
 export async function POST(request: Request) {
+  const denied = await authorize(request, "export");
+  if (denied) return denied;
   try {
     const body: unknown = await request.json();
     if (!isSearchRequest(body)) {

@@ -10,6 +10,28 @@ export const sql = connectionString
 let schemaPromise: Promise<void> | null = null;
 
 const schemaSql = `
+CREATE TABLE IF NOT EXISTS auth_sessions (
+  token_hash text PRIMARY KEY,
+  issuer text NOT NULL,
+  subject text NOT NULL,
+  name text NOT NULL,
+  editor boolean NOT NULL,
+  expires_at timestamptz NOT NULL
+);
+CREATE TABLE IF NOT EXISTS oidc_logins (
+  token_hash text PRIMARY KEY,
+  verifier text NOT NULL,
+  nonce text NOT NULL,
+  state text NOT NULL,
+  return_to text NOT NULL,
+  expires_at timestamptz NOT NULL
+);
+CREATE TABLE IF NOT EXISTS admin_login_limits (
+  id integer PRIMARY KEY,
+  attempts integer NOT NULL,
+  resets_at timestamptz NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS system_links (
   code text PRIMARY KEY CHECK (code IN ('dashboard', 'repo', 'dbt', 'omd')),
   url text,

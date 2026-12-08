@@ -1,3 +1,4 @@
+import { authorize } from "@/lib/auth/session";
 import { NextResponse } from "next/server";
 import { createConsumer, listConsumers } from "@/lib/catalog/repository";
 
@@ -12,6 +13,8 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  const denied = await authorize(req, "editor");
+  if (denied) return denied;
   try {
     const body = (await req.json()) as { name: string; type_id: string };
     return NextResponse.json(await createConsumer(body), { status: 201 });

@@ -16,14 +16,10 @@ function getWebappBasePath(): string {
     return `/${v}`.replace(/\/+/g, "/").replace(/\/$/, "");
   }
 
-  // Fallback: in Onyx the app is often mounted under a prefix; for our single-page
-  // app this is simply the current pathname (without trailing slash).
-  const pathname = window.location.pathname.replace(/\/$/, "");
-  if (!pathname || pathname === "/") return "";
-  return pathname;
+  return "";
 }
 
-function withBasePath(path: string) {
+export function withBasePath(path: string) {
   const basePath = getWebappBasePath();
   if (!basePath) return path;
   return `${basePath}${path}`;

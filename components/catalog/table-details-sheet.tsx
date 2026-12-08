@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useProfile } from "./profile";
 import Link from "next/link";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
@@ -38,6 +39,7 @@ export function TableDetailsSheet({
   onOpenChange: (o: boolean) => void;
   table: { database: string; schema: string; name: string; source?: "snapshot" | "manual" } | null;
 }) {
+  const { user } = useProfile();
   const [details, setDetails] = useState<TableDetails | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -123,7 +125,7 @@ export function TableDetailsSheet({
                   ) : null}
                   {details.source === "manual" && details.object_id ? (
                     <div className="flex flex-wrap gap-2">
-                      <Button asChild size="sm"><Link href={`/objects/${details.object_id}/edit`}>Редактировать</Link></Button>
+                      {user?.editor && <Button asChild size="sm"><Link href={`/objects/${details.object_id}/edit`}>Редактировать</Link></Button>}
                       <YamlPreviewDialog objectId={details.object_id} technicalName={details.technical_name ?? details.name} />
                     </div>
                   ) : null}

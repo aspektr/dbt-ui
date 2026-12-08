@@ -1,8 +1,11 @@
+import { authorize } from "@/lib/auth/session";
 import { NextResponse } from "next/server";
 import { isSystemLinkCode, validateLinkInput } from "@/lib/catalog/system-links";
 import { updateSystemLink } from "@/lib/catalog/system-links-repository";
 
 export async function PATCH(req: Request, ctx: { params: Promise<{ code: string }> }) {
+  const denied = await authorize(req, "editor");
+  if (denied) return denied;
   const { code } = await ctx.params;
   if (!isSystemLinkCode(code)) return NextResponse.json({ message: "Ссылка не найдена" }, { status: 404 });
   let url: string | null;

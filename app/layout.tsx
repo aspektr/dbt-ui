@@ -1,6 +1,8 @@
 import { connection } from "next/server";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Inter } from "next/font/google";
+import { ProfileProvider } from "@/components/catalog/profile";
+import { account } from "@/lib/auth/session";
 import "./globals.css";
 import { SystemLinksProvider } from "@/components/catalog/system-links-provider";
 
@@ -40,7 +42,7 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
@@ -55,7 +57,9 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        <SystemLinksProvider>{children}</SystemLinksProvider>
+        <ProfileProvider user={await account()} basePath={basePath}>
+          <SystemLinksProvider>{children}</SystemLinksProvider>
+        </ProfileProvider>
       </body>
     </html>
   );

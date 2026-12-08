@@ -1,3 +1,4 @@
+import { authorize } from "@/lib/auth/session";
 import { NextResponse } from "next/server";
 import {
   createDictionaryValue,
@@ -28,6 +29,8 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  const denied = await authorize(req, "editor");
+  if (denied) return denied;
   try {
     const body = (await req.json()) as { email?: string; category: DictionaryCategory; code: string; label: string };
     if (!DICTIONARY_CATEGORIES.includes(body.category)) {

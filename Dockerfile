@@ -7,6 +7,8 @@ RUN bun install --frozen-lockfile
 
 FROM dependencies AS builder
 
+ARG ONYX_WEBAPP_BASE_PATH=""
+ENV ONYX_WEBAPP_BASE_PATH=$ONYX_WEBAPP_BASE_PATH
 COPY . .
 
 ENV NEXT_TELEMETRY_DISABLED=1
@@ -34,6 +36,6 @@ USER nextjs
 EXPOSE 3000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD wget -q --spider http://127.0.0.1:3000/ || exit 1
+  CMD wget -q --spider "http://127.0.0.1:3000${ONYX_WEBAPP_BASE_PATH:-}/" || exit 1
 
 CMD ["node", "server.js"]

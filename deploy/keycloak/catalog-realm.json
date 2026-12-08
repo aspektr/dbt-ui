@@ -1,0 +1,86 @@
+{
+  "realm": "catalog",
+  "enabled": true,
+  "sslRequired": "none",
+  "roles": {
+    "client": {
+      "dbt-ui": [
+        {
+          "name": "catalog-editor"
+        }
+      ]
+    }
+  },
+  "clients": [
+    {
+      "clientId": "dbt-ui",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "secret": "${CATALOG_SECRET}",
+      "redirectUris": [
+        "${CATALOG_CALLBACK}"
+      ],
+      "publicClient": false,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "protocolMappers": [
+        {
+          "name": "catalog-client-roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-client-role-mapper",
+          "config": {
+            "usermodel.clientRoleMapping.clientId": "dbt-ui",
+            "claim.name": "resource_access.dbt-ui.roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "reader",
+      "firstName": "reader",
+      "lastName": "Demo",
+      "email": "reader@example.test",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "dbt-ui": []
+      }
+    },
+    {
+      "username": "editor",
+      "firstName": "editor",
+      "lastName": "Demo",
+      "email": "editor@example.test",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "dbt-ui": [
+          "catalog-editor"
+        ]
+      }
+    }
+  ]
+}

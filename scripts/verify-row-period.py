@@ -1,5 +1,7 @@
 """API integration check: creates one fixture, soft-deletes it, disables its test period."""
 
+from catalog_test_session import admin_session
+
 import io
 import json
 import os
@@ -10,7 +12,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 
-BASE = os.environ.get("CATALOG_TEST_URL", "http://127.0.0.1:8003")
+BASE = os.environ.get("CATALOG_TEST_URL", "http://localhost:8003")
 
 
 def request(path, body=None, method=None, expected=200):
@@ -21,7 +23,7 @@ def request(path, body=None, method=None, expected=200):
         method=method,
     )
     try:
-        response = urllib.request.urlopen(req, timeout=120)
+        response = admin_session(BASE).open(req, timeout=120)
     except urllib.error.HTTPError as error:
         response = error
     with response:

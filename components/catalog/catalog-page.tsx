@@ -24,6 +24,8 @@ import { SummaryCards } from "@/components/catalog/summary-cards";
 import { FacetPanel } from "@/components/catalog/facet-panel";
 import { TableCard } from "@/components/catalog/table-card";
 import { TableDetailsSheet } from "@/components/catalog/table-details-sheet";
+import { useProfile } from "./profile";
+import Link from "next/link";
 import { AppHeader } from "@/components/catalog/app-header";
 import { CatalogExportButton } from "@/components/catalog/catalog-export-button";
 
@@ -59,6 +61,8 @@ export function CatalogPage({
   initialSummary: CatalogSummary | null;
   initialSearch: SearchResponse | null;
 }) {
+  const { user, basePath } = useProfile();
+  const selectionKey = basePath + "/catalog/export-selection";
   const [summary, setSummary] = useState<CatalogSummary | null>(initialSummary);
   const [summaryLoading, setSummaryLoading] = useState(!initialSummary);
   const [summaryError, setSummaryError] = useState<string | null>(null);
@@ -73,6 +77,22 @@ export function CatalogPage({
   const [sortDir, setSortDir] = useState<SortDirection>("desc");
 
   const [offset, setOffset] = useState(0);
+
+  useEffect(() => {
+    const saved = sessionStorage.getItem(selectionKey);
+    if (!saved) return;
+    sessionStorage.removeItem(selectionKey);
+    try {
+      const selection: SearchRequest = JSON.parse(saved);
+      setQuery(selection.query);
+      setFilters(selection.filters);
+      setSortField(selection.sort.field);
+      setSortDir(selection.sort.direction);
+      setOffset(selection.page.offset);
+    } catch {
+      // An obsolete selection can be discarded when the catalogue changes.
+    }
+  }, [selectionKey]);
 
   const [searchRes, setSearchRes] = useState<SearchResponse | null>(initialSearch);
   const [searchLoading, setSearchLoading] = useState(!initialSearch);
@@ -303,10 +323,14 @@ export function CatalogPage({
                 Страница {currentPage} из {totalPages}
               </div>
               <div className="flex flex-wrap justify-end gap-2">
-                <CatalogExportButton
+                {user ? <CatalogExportButton
                   request={requestBody}
                   disabled={inputsAreDebouncing || searchLoading || searchError !== null || total === 0}
-                />
+                /> : <Button asChild variant="outline" size="sm">
+                  <Link href="/login" onClick={() => sessionStorage.setItem(selectionKey, JSON.stringify({ ...requestBody, query }))}>
+                    Войти, чтобы скачать Excel
+                  </Link>
+                </Button>}
                 <Button
                   variant="outline"
                   size="sm"

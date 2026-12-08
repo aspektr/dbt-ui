@@ -1,5 +1,6 @@
+import { EditorAccess } from "@/components/catalog/editor-access";
 import { ObjectForm } from "@/components/catalog/object-form";
 
 export default function NewObjectPage() {
-  return <ObjectForm />;
+  return <EditorAccess path="/objects/new"><ObjectForm /></EditorAccess>;
 }

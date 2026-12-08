@@ -1,3 +1,4 @@
+import { authorize } from "@/lib/auth/session";
 import { NextResponse } from "next/server";
 import type { CatalogObjectInput } from "@/lib/catalog/editor-types";
 import { deleteCatalogObject, getCatalogObject, updateCatalogObject } from "@/lib/catalog/repository";
@@ -11,6 +12,8 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
 }
 
 export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const denied = await authorize(req, "editor");
+  if (denied) return denied;
   try {
     const { id } = await ctx.params;
     return NextResponse.json(await updateCatalogObject(id, (await req.json()) as CatalogObjectInput));
@@ -20,7 +23,9 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   }
 }
 
-export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string }> }) {
+export async function DELETE(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const denied = await authorize(req, "editor");
+  if (denied) return denied;
   try {
     const { id } = await ctx.params;
     return NextResponse.json(await deleteCatalogObject(id));

@@ -1,3 +1,4 @@
+import { withBasePath } from "@/lib/catalog/client";
 import type {
   CatalogObjectInput,
   CatalogObjectRecord,
@@ -22,7 +23,7 @@ export function patchSystemLink(code: SystemLinkCode, url: string | null) {
 }
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, init);
+  const response = await fetch(withBasePath(url), init);
   const body = await response.json().catch(() => null);
   if (!response.ok) {
     throw new Error(body?.message || body?.error || `HTTP ${response.status}`);

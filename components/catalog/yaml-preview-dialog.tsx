@@ -1,5 +1,6 @@
 "use client";
 
+import { withBasePath } from "@/lib/catalog/client";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Check, Copy, Download, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -117,7 +118,7 @@ export function YamlPreviewDialog({ objectId, technicalName }: YamlPreviewDialog
     setYaml(null);
     setError(null);
 
-    fetch(`/catalog-api/objects/${objectId}/yaml`, { signal: controller.signal })
+    fetch(withBasePath(`/catalog-api/objects/${objectId}/yaml`), { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error(await responseError(response));
         return response.text();
