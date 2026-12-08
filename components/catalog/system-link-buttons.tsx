@@ -1,11 +1,11 @@
 "use client";
 
-import { LayoutDashboard, GitBranch, Workflow, BookOpen } from "lucide-react";
+import { LayoutDashboard, GitBranch, Workflow, BookOpen, Cpu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SYSTEM_LINKS } from "@/lib/catalog/system-links";
 import { useSystemLinks } from "./system-links-provider";
 
-const icons = { dashboard: LayoutDashboard, repo: GitBranch, dbt: Workflow, omd: BookOpen };
+const icons = { dashboard: LayoutDashboard, repo: GitBranch, dbt: Workflow, omd: BookOpen, ai_platform: Cpu };
 
 export function SystemLinkButtons() {
   const { links, error, reload } = useSystemLinks();

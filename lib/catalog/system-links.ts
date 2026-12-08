@@ -3,6 +3,7 @@ export const SYSTEM_LINKS = [
   { code: "repo", label: "Repo" },
   { code: "dbt", label: "DBT" },
   { code: "omd", label: "OMD" },
+  { code: "ai_platform", label: "AI Platform" },
 ] as const;
 
 export type SystemLinkCode = (typeof SYSTEM_LINKS)[number]["code"];

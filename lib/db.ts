@@ -263,6 +263,15 @@ export async function ensureDatabase() {
           WHERE category = 'layer' AND code IN ('src', 'dm')`;
       });
       await sql.begin(async tx => {
+        const applied = await tx`INSERT INTO catalog_migrations VALUES ('ai_platform_link_v1')
+          ON CONFLICT DO NOTHING RETURNING name`;
+        if (!applied.length) return;
+        await tx`ALTER TABLE system_links
+          DROP CONSTRAINT system_links_code_check,
+          ADD CONSTRAINT system_links_code_check CHECK (code IN ('dashboard', 'repo', 'dbt', 'omd', 'ai_platform'))`;
+        await tx`INSERT INTO system_links (code) VALUES ('ai_platform') ON CONFLICT DO NOTHING`;
+      });
+      await sql.begin(async tx => {
         const applied = await tx`INSERT INTO catalog_migrations VALUES ('owner_types_v1')
           ON CONFLICT DO NOTHING RETURNING name`;
         if (!applied.length) return;
