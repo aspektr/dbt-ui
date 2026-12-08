@@ -1,4 +1,4 @@
-import { authorize } from "@/lib/auth/session";
+import { authorize, authorizedAccount } from "@/lib/auth/session";
 import { NextResponse } from "next/server";
 import type { CatalogObjectInput } from "@/lib/catalog/editor-types";
 import { deleteCatalogObject, getCatalogObject, updateCatalogObject } from "@/lib/catalog/repository";
@@ -12,11 +12,11 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
 }
 
 export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const denied = await authorize(req, "editor");
-  if (denied) return denied;
+  const actor = await authorizedAccount(req, "editor");
+  if (actor instanceof NextResponse) return actor;
   try {
     const { id } = await ctx.params;
-    return NextResponse.json(await updateCatalogObject(id, (await req.json()) as CatalogObjectInput));
+    return NextResponse.json(await updateCatalogObject(id, (await req.json()) as CatalogObjectInput, actor));
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
     return NextResponse.json({ error: "failed_to_update_object", message }, { status: message === "not_found" ? 404 : 400 });

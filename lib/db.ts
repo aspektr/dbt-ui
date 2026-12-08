@@ -94,6 +94,8 @@ ALTER TABLE catalog_objects ADD COLUMN IF NOT EXISTS source_object text;
 ALTER TABLE catalog_objects ADD COLUMN IF NOT EXISTS source_name text;
 ALTER TABLE catalog_objects ADD COLUMN IF NOT EXISTS source_schema text;
 ALTER TABLE catalog_objects ADD COLUMN IF NOT EXISTS load_mode text;
+ALTER TABLE catalog_objects ADD COLUMN IF NOT EXISTS created_by jsonb,
+  ADD COLUMN IF NOT EXISTS updated_by jsonb;
 ALTER TABLE catalog_objects ADD COLUMN IF NOT EXISTS tech_user_id text REFERENCES dictionary_values(id);
 
 ALTER TABLE catalog_objects

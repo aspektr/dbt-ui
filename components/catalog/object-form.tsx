@@ -1,5 +1,7 @@
 "use client";
 
+import { ObjectAuditText } from "./object-audit-text";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -26,6 +28,7 @@ import type {
   CatalogColumnInput,
   CatalogObjectInput,
   CatalogObjectRecord,
+  ObjectAudit,
   ConsumerDirectoryValue,
   DictionaryCategory,
 } from "@/lib/catalog/editor-types";
@@ -93,6 +96,7 @@ function DictionaryChecks({
 export function ObjectForm({ objectId }: { objectId?: string }) {
   const router = useRouter();
   const [importDirty, setImportDirty] = useState(false);
+  const [audit, setAudit] = useState<ObjectAudit | null>(null);
   const [form, setForm] = useState<CatalogObjectInput>(EMPTY);
   const [dictionaries, setDictionaries] = useState<DictionaryMap | null>(null);
   const [consumerDirectory, setConsumerDirectory] = useState<ConsumerDirectoryValue[]>([]);
@@ -126,8 +130,10 @@ export function ObjectForm({ objectId }: { objectId?: string }) {
         setConsumerDirectory(consumers);
         setCatalogObjects(objects.filter(item => !item.source_name));
         if (object) {
+          const { created_at, updated_at, created_by, updated_by, ...editable } = object;
+          setAudit({ created_at, updated_at, created_by, updated_by });
           setForm({
-            ...object,
+            ...editable,
             row_count_period_id: object.row_count_period_id ?? null,
             tech_user_id: object.tech_user_id ?? null,
             contains_confidential_data: object.contains_confidential_data ?? false,
@@ -236,6 +242,7 @@ export function ObjectForm({ objectId }: { objectId?: string }) {
           <h1 className="text-2xl font-semibold">{objectId ? "Редактирование объекта" : "Новый объект каталога"}</h1>
           <p className="mt-1 text-sm text-muted-foreground">Сохранённые метаданные сразу появятся в каталоге и YAML preview.</p>
         </div>
+        {objectId && audit && <ObjectAuditText audit={audit} />}
         {error && <Alert variant="destructive"><AlertTitle>Ошибка</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
         <div className="grid max-w-lg gap-2"><Label htmlFor="registration-layer">Слой</Label>
           <select id="registration-layer" className="rounded-md border bg-background p-2" value={form.layer_id ?? ""} onChange={event => changeLayer(event.target.value)}>

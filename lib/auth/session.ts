@@ -55,11 +55,16 @@ export function sameOrigin(request: Request) {
   return request.headers.get("origin") === origin;
 }
 
-export async function authorize(request: Request, access: "editor" | "export") {
+export async function authorizedAccount(request: Request, access: "editor" | "export") {
   const user = await account();
   if (!user) return NextResponse.json({ message: "Требуется вход" }, { status: 401 });
   if (access === "editor" && (!user.editor || !sameOrigin(request))) {
     return NextResponse.json({ message: "Доступ запрещён" }, { status: 403 });
   }
-  return null;
+  return user;
+}
+
+export async function authorize(request: Request, access: "editor" | "export") {
+  const result = await authorizedAccount(request, access);
+  return result instanceof NextResponse ? result : null;
 }

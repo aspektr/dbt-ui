@@ -147,13 +147,18 @@ export type CatalogColumnRecord = CatalogColumnInput & {
   column_type: DictionaryValue | null;
 };
 
-export type CatalogObjectRecord = Omit<CatalogObjectInput, "columns"> & {
+export type ObjectAudit = {
+  created_by: string | null;
+  updated_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type CatalogObjectRecord = ObjectAudit & Omit<CatalogObjectInput, "columns"> & {
   row_count_period_id: string | null;
   tech_user_id: string | null;
   id: string;
   version: number;
-  created_at: string;
-  updated_at: string;
   dictionaries: Partial<Record<DictionaryCategory, DictionaryValue>>;
   entities: DictionaryValue[];
   processes: DictionaryValue[];

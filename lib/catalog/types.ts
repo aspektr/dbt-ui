@@ -1,3 +1,4 @@
+import type { ObjectAudit } from "./editor-types";
 export type CatalogSummary = {
   tables: {
     total: number;
@@ -194,6 +195,7 @@ export type TableColumn = {
 };
 
 export type TableDetails = {
+  audit?: ObjectAudit;
   contains_confidential_data?: boolean;
   id: string;
   database: string;

@@ -12,6 +12,14 @@ import type {
   DictionaryValue,
 } from "@/lib/catalog/editor-types";
 
+import type { Account } from "@/lib/auth/session";
+
+type AuditActor = Pick<Account, "issuer" | "subject" | "name">;
+
+function actorSnapshot({ issuer, subject, name }: AuditActor) {
+  return sql.json({ issuer, subject, name });
+}
+
 type Row = Record<string, unknown>;
 
 function asJson(value: unknown): postgres.JSONValue {
@@ -425,7 +433,7 @@ async function prepareRegistration(tx: postgres.TransactionSql, input: CatalogOb
   }
 }
 
-export async function createCatalogObject(rawInput: CatalogObjectInput) {
+export async function createCatalogObject(rawInput: CatalogObjectInput, actor: AuditActor) {
   await ensureDatabase();
   const input = normalizeInput(rawInput);
   const id = randomUUID();
@@ -439,14 +447,15 @@ export async function createCatalogObject(rawInput: CatalogObjectInput) {
         id, name, technical_name, description, row_count_bucket_id, row_count_period_id,
         steward_id, owner_id, layer_id, environment_id, department_id, domain_id,
         source_system_id, source_name, source_schema, source_object, load_mode,
-        status_id, contains_pii, contains_confidential_data, tech_user_id
+        status_id, contains_pii, contains_confidential_data, tech_user_id, created_by, updated_by
       ) VALUES (
         ${id}, ${input.name}, ${input.technical_name}, ${input.description},
         ${input.row_count_bucket_id}, ${input.row_count_period_id ?? null}, ${input.steward_id}, ${input.owner_id}, ${input.layer_id},
         ${input.environment_id}, ${input.department_id}, ${input.domain_id},
         ${input.source_system_id ?? null}, ${input.source_name?.trim() ?? null}, ${input.source_schema?.trim() ?? null}, ${input.source_object?.trim() ?? null}, ${input.load_mode ?? null},
         ${input.status_id},
-        ${input.contains_pii}, ${input.contains_confidential_data ?? false}, ${input.tech_user_id ?? null}
+        ${input.contains_pii}, ${input.contains_confidential_data ?? false}, ${input.tech_user_id ?? null},
+        ${actorSnapshot(actor)}, ${actorSnapshot(actor)}
       )
     `;
     await writeChildren(tx, id, input);
@@ -458,7 +467,7 @@ export async function createCatalogObject(rawInput: CatalogObjectInput) {
   return getCatalogObject(id);
 }
 
-export async function updateCatalogObject(id: string, rawInput: CatalogObjectInput) {
+export async function updateCatalogObject(id: string, rawInput: CatalogObjectInput, actor: AuditActor) {
   await ensureDatabase();
   const input = normalizeInput(rawInput);
   await sql.begin(async (tx) => {
@@ -488,7 +497,7 @@ export async function updateCatalogObject(id: string, rawInput: CatalogObjectInp
         environment_id = ${input.environment_id}, department_id = ${input.department_id},
         domain_id = ${input.domain_id}, status_id = ${input.status_id},
         contains_confidential_data = COALESCE(${input.contains_confidential_data ?? null}::boolean, contains_confidential_data),
-        contains_pii = ${input.contains_pii}, version = version + 1, updated_at = now()
+        updated_by = ${actorSnapshot(actor)}, contains_pii = ${input.contains_pii}, version = version + 1, updated_at = now()
       WHERE id = ${id} AND deleted_at IS NULL
       RETURNING id
     `;
@@ -643,8 +652,10 @@ export async function listCatalogObjects(): Promise<CatalogObjectRecord[]> {
         })),
       columns: objectColumns,
       version: Number(object.version),
-      created_at: new Date(String(object.created_at)).toISOString(),
-      updated_at: new Date(String(object.updated_at)).toISOString(),
+      created_by: object.created_by?.name ?? null,
+      updated_by: object.updated_by?.name ?? null,
+      created_at: new Date(object.created_at).toISOString(),
+      updated_at: new Date(object.updated_at).toISOString(),
       dictionaries: resolved,
       entities,
       processes,

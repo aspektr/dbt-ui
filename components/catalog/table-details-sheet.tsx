@@ -1,5 +1,7 @@
 "use client";
 
+import { ObjectAuditText } from "./object-audit-text";
+
 import { useEffect, useMemo, useState } from "react";
 import { useProfile } from "./profile";
 import Link from "next/link";
@@ -118,6 +120,7 @@ export function TableDetailsSheet({
             ) : details ? (
               <>
                 <div className="space-y-2">
+                  {details.audit && <ObjectAuditText audit={details.audit} />}
                   {details.technical_name ? (
                     <div className="text-sm font-mono text-muted-foreground">
                       dbt: {details.technical_name}

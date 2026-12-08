@@ -64,6 +64,7 @@ export function recordToDetails(record: CatalogObjectRecord): TableDetails {
   const hit = recordToHit(record);
   return {
     ...hit,
+    audit: { created_by: record.created_by, updated_by: record.updated_by, created_at: record.created_at, updated_at: record.updated_at },
     profile_version: record.version,
     pii: {
       contains_pii: record.contains_pii,
