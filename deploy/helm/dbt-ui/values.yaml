@@ -1,0 +1,20 @@
+# Замените примеры на адреса своей площадки.
+siteUrl: https://catalog.example.org
+basePath: ""
+webSecret: dbt-ui-web
+imagePullSecrets: []
+web:
+  image: registry.example.org/catalog/web:af7d3c4
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+validator:
+  image: registry.example.org/catalog/validator:af7d3c4
+  resources:
+    requests: {cpu: 250m, memory: 256Mi}
+keycloak:
+  issuer: ""
+  clientId: ""
+ingress:
+  enabled: false
+  className: ""
+  tlsSecretName: ""

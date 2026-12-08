@@ -1,0 +1,5 @@
+apiVersion: v2
+name: dbt-ui
+description: Каталог dbt с валидатором и внешней PostgreSQL
+type: application
+version: 0.1.0

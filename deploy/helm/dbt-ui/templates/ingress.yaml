@@ -1,0 +1,26 @@
+{{- if .Values.ingress.enabled }}
+{{- $host := (urlParse .Values.siteUrl).hostname }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: web-{{ .Release.Name }}
+spec:
+  {{- with .Values.ingress.className }}
+  ingressClassName: {{ . | quote }}
+  {{- end }}
+  tls:
+    - hosts:
+        - {{ $host | quote }}
+      secretName: {{ required "Задайте ingress.tlsSecretName" .Values.ingress.tlsSecretName | quote }}
+  rules:
+    - host: {{ $host | quote }}
+      http:
+        paths:
+          - path: {{ default "/" .Values.basePath | quote }}
+            pathType: Prefix
+            backend:
+              service:
+                name: web-{{ .Release.Name }}
+                port:
+                  name: http
+{{- end }}

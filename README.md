@@ -69,6 +69,10 @@ validator/                   HTTP-сервис, запускающий dbt parse
 compose.example.yaml         пример запуска трёх сервисов
 ```
 
+## Установка в Kubernetes
+
+[Пример Helm chart и инструкция для инженеров внедрения](deploy/helm/dbt-ui/README.md) описывают сборку образов, подключение PostgreSQL, настройку HTTPS и проверку установки.
+
 ## Запуск в Docker
 
 Для запуска нужен Docker с Compose v2. Скопируйте шаблоны в корне проекта и задайте собственный пароль PostgreSQL в `.env`.
