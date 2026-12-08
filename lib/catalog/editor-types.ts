@@ -33,29 +33,35 @@ export type DictionaryValue = {
   is_system: boolean;
 };
 
-export type CatalogTestCode =
-  | "not_null"
-  | "unique"
-  | "accepted_values"
-  | "relationships"
-  | "dbt_utils.expression_is_true"
-  | "dbt_utils.at_least_one"
-  | "dbt_utils.not_constant"
-  | "dbt_utils.not_empty_string"
-  | "dbt_utils.cardinality_equality"
-  | "dbt_utils.not_null_proportion"
-  | "dbt_utils.not_accepted_values"
-  | "dbt_utils.relationships_where"
-  | "dbt_utils.sequential_values"
-  | "dbt_utils.accepted_range";
+export const COLUMN_TEST_CODES = [
+  "not_null",
+  "unique",
+  "accepted_values",
+  "relationships",
+  "dbt_utils.expression_is_true",
+  "dbt_utils.at_least_one",
+  "dbt_utils.not_constant",
+  "dbt_utils.not_empty_string",
+  "dbt_utils.cardinality_equality",
+  "dbt_utils.not_null_proportion",
+  "dbt_utils.not_accepted_values",
+  "dbt_utils.relationships_where",
+  "dbt_utils.sequential_values",
+  "dbt_utils.accepted_range",
+] as const;
 
-export type CatalogModelTestCode =
-  | "dbt_utils.equal_rowcount"
-  | "dbt_utils.fewer_rows_than"
-  | "dbt_utils.equality"
-  | "dbt_utils.recency"
-  | "dbt_utils.mutually_exclusive_ranges"
-  | "dbt_utils.unique_combination_of_columns";
+export type CatalogTestCode = (typeof COLUMN_TEST_CODES)[number];
+
+export const MODEL_TEST_CODES = [
+  "dbt_utils.equal_rowcount",
+  "dbt_utils.fewer_rows_than",
+  "dbt_utils.equality",
+  "dbt_utils.recency",
+  "dbt_utils.mutually_exclusive_ranges",
+  "dbt_utils.unique_combination_of_columns",
+] as const;
+
+export type CatalogModelTestCode = (typeof MODEL_TEST_CODES)[number];
 
 export type CatalogModelTestInput = {
   code: CatalogModelTestCode;

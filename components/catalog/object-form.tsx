@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Plus, Save, Trash2 } from "lucide-react";
+import { EMPTY, EMPTY_COLUMN } from "@/lib/catalog/object-defaults";
+import { YamlImport } from "./yaml-import";
 import { AppHeader } from "@/components/catalog/app-header";
 import { ColumnTestsEditor } from "@/components/catalog/column-tests-editor";
 import { ModelTestsEditor } from "@/components/catalog/model-tests-editor";
@@ -34,39 +36,6 @@ import {
   saveCatalogObject,
   type DictionaryMap,
 } from "@/lib/catalog/editor-client";
-
-const EMPTY: CatalogObjectInput = {
-  name: "",
-  technical_name: "",
-  description: "",
-  row_count_bucket_id: null,
-  row_count_period_id: null,
-  steward_id: null,
-  owner_id: null,
-  tech_user_id: null,
-  layer_id: null,
-  environment_id: null,
-  department_id: null,
-  domain_id: null,
-  status_id: "status-planned",
-  contains_pii: false,
-  contains_confidential_data: false,
-  entity_ids: [],
-  process_ids: [],
-  consumers: [],
-  model_tests: [],
-  columns: [],
-};
-
-const EMPTY_COLUMN: CatalogColumnInput = {
-  name: "",
-  description: "",
-  data_type_id: null,
-  column_type_id: null,
-  nullable: true,
-  contains_pii: false,
-  tests: [],
-};
 
 function DictionarySelect({
   dictionaries,
@@ -241,6 +210,19 @@ export function ObjectForm({ objectId }: { objectId?: string }) {
           <h1 className="text-2xl font-semibold">{objectId ? "Редактирование объекта" : "Новый объект каталога"}</h1>
           <p className="mt-1 text-sm text-muted-foreground">Сохранённые метаданные сразу появятся в каталоге и YAML preview.</p>
         </div>
+        {!objectId && dictionaries && (
+          <YamlImport
+            dictionaries={dictionaries}
+            consumers={consumerDirectory}
+            dirty={form !== EMPTY}
+            disabled={saving}
+            onApply={(draft) => {
+              setForm(draft);
+              setPiiDiagnostic(null);
+              setError(null);
+            }}
+          />
+        )}
         {error ? <Alert variant="destructive"><AlertTitle>Ошибка</AlertTitle><AlertDescription>{error}</AlertDescription></Alert> : null}
 
         <Card>
