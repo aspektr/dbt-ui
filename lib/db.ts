@@ -178,6 +178,9 @@ CREATE TABLE IF NOT EXISTS audit_log (
 
 const seeds: Array<[string, string, string, string, number, boolean]> = [
   ["row-lt-10k", "row_count_bucket", "lt_10k", "до 10 тыс.", 10, true],
+  ["load-mode-snapshot", "load_mode", "snapshot", "Полный снимок", 10, true],
+  ["load-mode-incremental", "load_mode", "incremental", "Инкрементальная выборка", 20, true],
+  ["load-mode-cdc", "load_mode", "cdc", "Поток изменений (CDC)", 30, true],
   ["row-period-day", "row_count_period", "day", "Сутки", 10, true],
   ["row-period-week", "row_count_period", "week", "Неделя", 20, true],
   ["row-period-month", "row_count_period", "month", "Месяц", 30, true],

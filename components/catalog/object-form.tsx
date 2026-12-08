@@ -6,7 +6,6 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Plus, Save, Trash2 } from "lucide-react";
-import { LOAD_MODES } from "@/lib/catalog/editor-types";
 import { EMPTY, EMPTY_COLUMN } from "@/lib/catalog/object-defaults";
 import { YamlImport } from "./yaml-import";
 import { AppHeader } from "@/components/catalog/app-header";
@@ -114,7 +113,7 @@ export function ObjectForm({ objectId }: { objectId?: string }) {
       objectId ? getCatalogObject(objectId) : Promise.resolve(null),
     ])
       .then(([dictionaryData, consumers, objects, object]) => {
-        for (const category of ["row_count_bucket", "row_count_period", "tech_user", "layer", "status", "source_system", "owner"] as const) {
+        for (const category of ["row_count_bucket", "row_count_period", "tech_user", "layer", "status", "source_system", "load_mode", "owner"] as const) {
           const selected = object?.dictionaries[category];
           if (selected && !dictionaryData[selected.category].some((item) => item.id === selected.id)) {
             dictionaryData[selected.category].push(selected);
@@ -301,8 +300,13 @@ export function ObjectForm({ objectId }: { objectId?: string }) {
             {([["source_object", "Объект в источнике"], ["source_name", "Имя dbt source *"], ["source_schema", "Физическая схема в хранилище *"]] as const).map(([key, label]) =>
               <div className="grid gap-2" key={key}><Label htmlFor={key}>{label}</Label><Input id={key} value={form[key] ?? ""} onChange={e => update(key, e.target.value)} /></div>)}
             <label className="grid gap-2 text-sm">Режим загрузки
-              <select className="rounded-md border bg-background p-2" value={form.load_mode ?? ""} onChange={e => update("load_mode", e.target.value as CatalogObjectInput["load_mode"] || null)}>
-                <option value="">Не выбрано</option>{Object.entries(LOAD_MODES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              <select className="rounded-md border bg-background p-2" value={form.load_mode ?? ""} onChange={e => update("load_mode", e.target.value || null)}>
+                <option value="">Не выбрано</option>
+                {dictionaries?.load_mode.map(mode => (
+                  <option key={mode.id} value={mode.code} disabled={!mode.is_active && mode.code !== form.load_mode}>
+                    {mode.label}{!mode.is_active ? " (неактивно)" : ""}
+                  </option>
+                ))}
               </select>
             </label>
           </CardContent>

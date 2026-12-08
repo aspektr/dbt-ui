@@ -1,4 +1,3 @@
-import { LOAD_MODES } from "./editor-types";
 import { stringify } from "yaml";
 import type { CatalogObjectRecord } from "@/lib/catalog/editor-types";
 import type { TableDetails, TableHit } from "@/lib/catalog/types";
@@ -28,7 +27,7 @@ export function recordToHit(record: CatalogObjectRecord): TableHit {
       source_schema: record.source_schema,
       source_object: record.source_object,
       source_system: record.dictionaries.source_system?.label,
-      load_mode: record.load_mode ? LOAD_MODES[record.load_mode] : null,
+      load_mode: record.dictionaries.load_mode?.label ?? null,
     } : {}),
     database: "manual",
     schema: "catalog",

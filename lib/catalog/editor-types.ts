@@ -13,6 +13,7 @@ export const DICTIONARY_CATEGORIES = [
   "status",
   "raw_status",
   "source_system",
+  "load_mode",
   "data_type",
   "column_type",
   "consumer_type",
@@ -25,11 +26,6 @@ export function dictionaryHasEmail(category: unknown) {
 }
 
 export type RegistrationForm = "datamart" | "raw";
-export const LOAD_MODES = {
-  snapshot: "Полный снимок",
-  incremental: "Инкрементальная выборка",
-  cdc: "Поток изменений (CDC)",
-} as const;
 
 export const OWNER_TYPES = { object: "Владелец объекта", system: "Владелец системы" } as const;
 export type OwnerType = keyof typeof OWNER_TYPES;
@@ -118,7 +114,7 @@ export type CatalogObjectInput = {
   source_object?: string | null;
   source_name?: string | null;
   source_schema?: string | null;
-  load_mode?: keyof typeof LOAD_MODES | null;
+  load_mode?: string | null;
   name: string;
   technical_name: string;
   description: string;
@@ -181,6 +177,7 @@ export const DICTIONARY_LABELS: Record<DictionaryCategory, string> = {
   status: "Статусы витрин",
   raw_status: "Статусы сырых данных",
   source_system: "Системы-источники",
+  load_mode: "Режимы загрузки",
   data_type: "Типы данных",
   column_type: "Типы колонок",
   consumer_type: "Типы потребителей",

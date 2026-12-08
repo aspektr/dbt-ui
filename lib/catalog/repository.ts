@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { dictionaryHasEmail, LOAD_MODES } from "@/lib/catalog/editor-types";
+import { dictionaryHasEmail } from "@/lib/catalog/editor-types";
 import type postgres from "postgres";
 import { ensureDatabase, sql } from "@/lib/db";
 import type {
@@ -423,7 +423,12 @@ async function prepareRegistration(tx: postgres.TransactionSql, input: CatalogOb
       AND id = ${input.source_system_id ?? null} AND (is_active OR id = ${existing?.source_system_id as string ?? null})`;
     if (!system || !input.source_name?.trim() || !input.source_schema?.trim())
       throw new Error("Укажите систему, имя dbt source и физическую схему");
-    if (input.load_mode && !Object.hasOwn(LOAD_MODES, input.load_mode)) throw new Error("Неизвестный режим загрузки");
+    if (input.load_mode != null) {
+      const [mode] = await tx`SELECT id FROM dictionary_values
+        WHERE category = 'load_mode' AND code = ${input.load_mode}
+          AND (is_active OR code = ${existing?.load_mode as string ?? null}) FOR SHARE`;
+      if (!mode) throw new Error("Неизвестный или неактивный режим загрузки");
+    }
     input.owner_id = null;
     input.domain_id = null;
   } else {
@@ -472,7 +477,7 @@ export async function updateCatalogObject(id: string, rawInput: CatalogObjectInp
   const input = normalizeInput(rawInput);
   await sql.begin(async (tx) => {
     const [existing] = await tx`
-      SELECT row_count_period_id, tech_user_id, layer_id, source_system_id, status_id, owner_id FROM catalog_objects
+      SELECT row_count_period_id, tech_user_id, layer_id, source_system_id, status_id, owner_id, load_mode FROM catalog_objects
       WHERE id = ${id} AND deleted_at IS NULL FOR UPDATE
     `;
     if (!existing) throw new Error("not_found");
@@ -559,6 +564,10 @@ export async function listCatalogObjects(): Promise<CatalogObjectRecord[]> {
     dictionaries.map((row) => [String(row.id), asDictionary(row as Row)]),
   );
 
+  const loadModes = new Map(Array.from(dictionaryMap.values())
+    .filter(value => value.category === "load_mode")
+    .map(value => [value.code, value]));
+
   return objects.map((object) => {
     const objectId = String(object.id);
     const objectColumns = columns
@@ -615,6 +624,7 @@ export async function listCatalogObjects(): Promise<CatalogObjectRecord[]> {
       ["status", object.status_id],
     ];
     const resolved: CatalogObjectRecord["dictionaries"] = {};
+    if (object.load_mode) resolved.load_mode = loadModes.get(object.load_mode);
     for (const [category, value] of dictionaryIds) {
       if (value) resolved[category] = dictionaryMap.get(String(value));
     }

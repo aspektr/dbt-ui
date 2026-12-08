@@ -1,5 +1,5 @@
 import { parseDocument } from "yaml";
-import { COLUMN_TEST_CODES, MODEL_TEST_CODES, LOAD_MODES } from "./editor-types";
+import { COLUMN_TEST_CODES, MODEL_TEST_CODES } from "./editor-types";
 import type { CatalogObjectInput, ConsumerDirectoryValue, DictionaryCategory } from "./editor-types";
 import type { DictionaryMap } from "./editor-client";
 import { EMPTY, EMPTY_COLUMN } from "./object-defaults";
@@ -158,9 +158,11 @@ export function importModel(
     form.source_schema = string(model.source_schema, "source.schema");
     form.source_system_id = resolve("source_system", meta.source_system ?? form.source_name, path + ".meta.source_system");
     form.source_object = string(meta.source_object, path + ".meta.source_object");
-    if (typeof meta.load_mode === "string" && Object.hasOwn(LOAD_MODES, meta.load_mode))
-      form.load_mode = meta.load_mode as keyof typeof LOAD_MODES;
-    else if (meta.load_mode != null) warn(path + ".meta.load_mode", "неизвестный режим загрузки");
+    if (meta.load_mode != null) {
+      const mode = dictionaries.load_mode.find(item => item.is_active && item.code === meta.load_mode);
+      if (mode) form.load_mode = mode.code;
+      else warn(path + ".meta.load_mode", "неизвестный или неактивный режим загрузки");
+    }
     const indicator = dictionaries.column_type.find(value => value.code === "KI");
     for (const col of form.columns) {
       if (indicator && col.column_type_id === indicator.id) col.column_type_id = null;
