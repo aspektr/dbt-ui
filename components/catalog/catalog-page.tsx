@@ -102,7 +102,7 @@ export function CatalogPage({
 
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [selectedTable, setSelectedTable] = useState<
-    { database: string; schema: string; name: string; source?: "snapshot" | "manual" } | null
+    { objectId?: string; database: string; schema: string; name: string; source?: "snapshot" | "manual" } | null
   >(null);
 
   const facets = searchRes?.facets ?? null;
@@ -167,7 +167,7 @@ export function CatalogPage({
   const inputsAreDebouncing = query !== debouncedQuery;
 
   function openDetails(item: TableHit) {
-    setSelectedTable({ database: item.database, schema: item.schema, name: item.name, source: item.source });
+    setSelectedTable({ objectId: item.object_id ?? undefined, database: item.database, schema: item.schema, name: item.name, source: item.source });
     setDetailsOpen(true);
   }
 

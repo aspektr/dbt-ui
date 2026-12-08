@@ -24,7 +24,7 @@ export async function beginLogin(returnTo: string) {
   const state = oidc.randomState();
   const token = randomToken();
   const url = oidc.buildAuthorizationUrl(config, {
-    redirect_uri: appUrl("/auth/callback").href, scope: "openid profile", state, nonce,
+    redirect_uri: appUrl("/auth/callback").href, scope: "openid profile email", state, nonce,
     code_challenge: await oidc.calculatePKCECodeChallenge(verifier), code_challenge_method: "S256",
   });
   await ensureDatabase();
@@ -58,6 +58,7 @@ export async function finishLogin(search: string) {
   await startSession({
     issuer: claims.iss, subject: claims.sub,
     name: typeof claims.preferred_username === "string" ? claims.preferred_username : claims.sub,
+    verifiedEmail: claims.email_verified === true && typeof claims.email === "string" ? claims.email.trim() : null,
     editor: Array.isArray(roles) && roles.includes("catalog-editor"),
   }, lifetime);
   return appUrl(login.return_to);

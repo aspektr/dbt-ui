@@ -123,12 +123,13 @@ export async function getTableDetails(
   schema: string,
   table: string,
   signal?: AbortSignal,
+  objectId?: string,
 ) {
   const encoded = [database, schema, table]
     .map((s) => encodeURIComponent(s))
     .join("/");
   return await fetchJson<TableDetails>(
-    withBasePath(`/catalog-api/tables/${encoded}`),
+    withBasePath(`/catalog-api/tables/${encoded}${objectId ? "?objectId=" + encodeURIComponent(objectId) : ""}`),
     {
       signal,
     },

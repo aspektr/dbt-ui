@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS auth_sessions (
   editor boolean NOT NULL,
   expires_at timestamptz NOT NULL
 );
+ALTER TABLE auth_sessions ADD COLUMN IF NOT EXISTS verified_email text;
 CREATE TABLE IF NOT EXISTS oidc_logins (
   token_hash text PRIMARY KEY,
   verifier text NOT NULL,
@@ -113,6 +114,29 @@ ALTER TABLE catalog_objects ADD CONSTRAINT catalog_objects_technical_name_format
 DROP INDEX IF EXISTS catalog_objects_active_name_idx;
 CREATE UNIQUE INDEX IF NOT EXISTS catalog_objects_active_technical_name_idx
   ON catalog_objects (technical_name) WHERE deleted_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS faq_threads (
+  id uuid PRIMARY KEY,
+  object_id text NOT NULL REFERENCES catalog_objects(id) ON DELETE CASCADE,
+  title text NOT NULL,
+  question text NOT NULL,
+  author_issuer text NOT NULL,
+  author_subject text NOT NULL,
+  author_name text NOT NULL,
+  answered boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS faq_object_idx ON faq_threads (object_id);
+CREATE INDEX IF NOT EXISTS faq_author_idx ON faq_threads (author_issuer, author_subject);
+CREATE TABLE IF NOT EXISTS faq_messages (
+  id bigserial PRIMARY KEY,
+  thread_id uuid NOT NULL REFERENCES faq_threads(id) ON DELETE CASCADE,
+  kind text NOT NULL CHECK (kind IN ('answer', 'clarification')),
+  author_name text NOT NULL,
+  body text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS faq_messages_thread_idx ON faq_messages (thread_id, id);
 
 CREATE TABLE IF NOT EXISTS catalog_columns (
   id text PRIMARY KEY,

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { snapshotTable } from "@/lib/catalog/snapshot";
-import { findCatalogObject } from "@/lib/catalog/repository";
+import { findCatalogObject, getCatalogObject } from "@/lib/catalog/repository";
 import { recordToDetails } from "@/lib/catalog/manual";
 
 export async function GET(
@@ -11,7 +11,9 @@ export async function GET(
 ) {
   try {
     const { database, schema, table } = await ctx.params;
-    const manual = await findCatalogObject(table);
+    const id = new URL(_req.url).searchParams.get("objectId");
+    const manual = id ? await getCatalogObject(id) : await findCatalogObject(table);
+    if (id && !manual) return NextResponse.json({ message: "Объект не найден" }, { status: 404 });
     if (manual) return NextResponse.json(recordToDetails(manual));
     return NextResponse.json(snapshotTable(database, schema, table));
   } catch (e) {
