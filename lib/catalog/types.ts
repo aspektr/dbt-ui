@@ -36,6 +36,8 @@ export type SearchRequest = {
     environments: string[];
     departments: string[];
     statuses: string[];
+    raw_statuses: string[];
+    source_systems: string[];
     consumers: string[];
     row_count: {
       min: number | null;
@@ -144,6 +146,8 @@ export type SearchFacets = {
   environments: TermsFacet;
   departments: TermsFacet;
   statuses: TermsFacet;
+  raw_statuses: TermsFacet;
+  source_systems: TermsFacet;
   consumers: TermsFacet;
   row_count: RowCountFacet;
 };

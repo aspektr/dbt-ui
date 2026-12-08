@@ -33,6 +33,8 @@ export async function GET(req: Request) {
               environments: [],
               departments: [],
               statuses: [],
+              raw_statuses: [],
+              source_systems: [],
               consumers: [],
               row_count: { min: null, max: null },
             },

@@ -46,6 +46,8 @@ const EMPTY_FILTERS: SearchRequest["filters"] = {
   environments: [],
   departments: [],
   statuses: [],
+  raw_statuses: [],
+  source_systems: [],
   consumers: [],
   row_count: { min: null, max: null },
 };
@@ -85,7 +87,7 @@ export function CatalogPage({
     try {
       const selection: SearchRequest = JSON.parse(saved);
       setQuery(selection.query);
-      setFilters(selection.filters);
+      setFilters({ ...EMPTY_FILTERS, ...selection.filters });
       setSortField(selection.sort.field);
       setSortDir(selection.sort.direction);
       setOffset(selection.page.offset);

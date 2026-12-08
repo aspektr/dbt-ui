@@ -21,6 +21,8 @@ const INITIAL_BODY: SearchRequest = {
     environments: [],
     departments: [],
     statuses: [],
+    raw_statuses: [],
+    source_systems: [],
     consumers: [],
     row_count: { min: null, max: null },
   },
