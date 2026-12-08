@@ -13,24 +13,24 @@ import {
 import { Badge } from "@/components/ui/badge";
 import type { SearchFacets, SearchRequest, TermsFacetValue } from "@/lib/catalog/types";
 
-type FacetKey = Exclude<keyof SearchFacets, "row_count">;
 
-const FACET_CONFIG: Array<{ key: FacetKey; title: string; filterKey: keyof SearchRequest["filters"] }> = [
-  { key: "domains", title: "Домен", filterKey: "domains" },
-  { key: "owners", title: "Владелец", filterKey: "owners" },
-  { key: "stewards", title: "Стьюард данных", filterKey: "stewards" },
-  { key: "layers", title: "Слой", filterKey: "layers" },
-  { key: "environments", title: "Среда", filterKey: "environments" },
-  { key: "departments", title: "Технологический стек", filterKey: "departments" },
-  { key: "statuses", title: "Статусы витрин", filterKey: "statuses" },
-  { key: "raw_statuses", title: "Статусы сырых данных", filterKey: "raw_statuses" },
-  { key: "source_systems", title: "Системы-источники", filterKey: "source_systems" },
-  { key: "consumers", title: "Потребители", filterKey: "consumers" },
-  { key: "contains_pii", title: "Перс.данные", filterKey: "contains_pii" },
-  { key: "entities", title: "Бизнес сущности", filterKey: "entities" },
-  { key: "processes", title: "Бизнес-процессы", filterKey: "processes" },
-  { key: "key_indicators", title: "Ключевые показатели", filterKey: "key_indicators" },
-  { key: "data_types", title: "Типы данных", filterKey: "data_types" },
+const FACET_CONFIG: Array<{ key: keyof SearchFacets; title: string }> = [
+  { key: "row_count", title: "Количество новых строк" },
+  { key: "domains", title: "Домен" },
+  { key: "owners", title: "Владелец" },
+  { key: "stewards", title: "Стьюард данных" },
+  { key: "layers", title: "Слой" },
+  { key: "environments", title: "Среда" },
+  { key: "departments", title: "Технологический стек" },
+  { key: "statuses", title: "Статусы витрин" },
+  { key: "raw_statuses", title: "Статусы сырых данных" },
+  { key: "source_systems", title: "Системы-источники" },
+  { key: "consumers", title: "Потребители" },
+  { key: "contains_pii", title: "Перс.данные" },
+  { key: "entities", title: "Бизнес сущности" },
+  { key: "processes", title: "Бизнес-процессы" },
+  { key: "key_indicators", title: "Ключевые показатели" },
+  { key: "data_types", title: "Типы данных" },
 ];
 
 function toggleValue<T>(list: T[], value: T) {
@@ -40,11 +40,11 @@ function toggleValue<T>(list: T[], value: T) {
 function FacetValues({
   values,
   selected,
-  onChange,
+  onToggle,
 }: {
-  values: TermsFacetValue[];
+  values: Pick<TermsFacetValue, "value" | "label" | "count">[];
   selected: string[];
-  onChange: (next: string[]) => void;
+  onToggle: (value: string) => void;
 }) {
   const ordered = useMemo(() => {
     // Only use API-provided values; keep selected ones at the top.
@@ -67,7 +67,7 @@ function FacetValues({
         >
           <Checkbox
             checked={selected.includes(v.value)}
-            onCheckedChange={() => onChange(toggleValue(selected, v.value))}
+            onCheckedChange={() => onToggle(v.value)}
             className="mt-0.5"
           />
           <span className="truncate" title={v.label}>{v.label}</span>
@@ -109,18 +109,25 @@ export function FacetPanel({
     });
   }
 
+  const buckets = facets?.row_count.buckets ?? [];
+  const selectedBucket = buckets.find(
+    (bucket) => bucket.from === filters.row_count.min && bucket.to === filters.row_count.max,
+  );
+
   const selectedBadges = useMemo(() => {
     const entries: Array<{ key: string; value: string }> = [];
     for (const cfg of FACET_CONFIG) {
-      const sel = filters[cfg.filterKey] as string[];
+      const sel = cfg.key === "row_count"
+        ? selectedBucket ? [selectedBucket.label] : []
+        : filters[cfg.key] ?? [];
       for (const v of sel) entries.push({ key: cfg.title, value: v });
     }
     for (const key of filters.missing ?? []) {
-      const title = key === "row_count" ? "Количество новых строк" : FACET_CONFIG.find(cfg => cfg.key === key)?.title;
+      const title = FACET_CONFIG.find(cfg => cfg.key === key)?.title;
       if (title) entries.push({ key: title, value: "Не заполнено" });
     }
     return entries;
-  }, [filters]);
+  }, [filters, selectedBucket]);
 
   return (
     <Card className="shadow-none">
@@ -144,48 +151,31 @@ export function FacetPanel({
         )}
 
         <Accordion type="multiple" defaultValue={[]}>
-          <AccordionItem value="row_count">
-            <AccordionTrigger className="text-sm" title="Количество диапазонов в списке">
-              <span className="flex items-center gap-2">
-                Количество новых строк
-                <Badge
-                  variant="secondary"
-                  className="h-5 min-w-5 justify-center rounded-full px-1 text-[11px] tabular-nums"
-                >
-                  {facets?.row_count?.buckets?.length ?? 0}
-                </Badge>
-              </span>
-            </AccordionTrigger>
-            <AccordionContent>
-              {facets?.row_count?.buckets?.length ? (
-                <div className="grid grid-cols-1 gap-1">
-                  {facets.row_count.buckets.map((b) => (
-                    <button
-                      key={b.label}
-                      type="button"
-                      className="flex items-center justify-between rounded-md border border-border bg-card px-2 py-1 text-sm hover:bg-accent"
-                      onClick={() => onFiltersChange({
-                        ...filters,
-                        missing: filters.missing?.filter(key => key !== "row_count"),
-                        row_count: { min: b.from, max: b.to },
-                      })}
-                    >
-                      <span className="truncate">{b.label}</span>
-                      <span className="tabular-nums text-muted-foreground">
-                        {b.count}
-                      </span>
-                    </button>
-                  ))}
-                  <MissingRow count={facets.row_count.missing_count} checked={!!filters.missing?.includes("row_count")} onChange={() => toggleMissing("row_count")} />
-                </div>
-              ) : null}
-            </AccordionContent>
-          </AccordionItem>
-
           {FACET_CONFIG.map((cfg) => {
             const facet = facets?.[cfg.key];
-            const selected = filters[cfg.filterKey] as string[];
-            const values = facet?.values ?? [];
+            const values = cfg.key === "row_count"
+              ? buckets.map(bucket => ({ ...bucket, value: String(bucket.from) }))
+              : facets?.[cfg.key].values ?? [];
+            const selected = cfg.key === "row_count"
+              ? selectedBucket ? [String(selectedBucket.from)] : []
+              : filters[cfg.key] ?? [];
+
+            function toggle(value: string) {
+              if (cfg.key === "row_count") {
+                const bucket = buckets.find(item => String(item.from) === value);
+                if (!bucket) return;
+                onFiltersChange({
+                  ...filters,
+                  missing: filters.missing?.filter(key => key !== "row_count"),
+                  row_count: bucket === selectedBucket
+                    ? { min: null, max: null }
+                    : { min: bucket.from, max: bucket.to },
+                });
+              } else {
+                onFiltersChange({ ...filters, [cfg.key]: toggleValue(selected, value) });
+              }
+            }
+
             const countHint = selected.length > 0
               ? `Доступно значений: ${values.length}. Выбрано значений: ${selected.length} (в скобках).`
               : `Доступно значений: ${values.length}.`;
@@ -213,12 +203,7 @@ export function FacetPanel({
                     <FacetValues
                       values={values}
                       selected={selected}
-                      onChange={(next) =>
-                        onFiltersChange({
-                          ...filters,
-                          [cfg.filterKey]: next,
-                        })
-                      }
+                      onToggle={toggle}
                     />
                     {facet && <MissingRow count={facet.missing_count} checked={!!filters.missing?.includes(cfg.key)} onChange={() => toggleMissing(cfg.key)} />}
                   </div>
