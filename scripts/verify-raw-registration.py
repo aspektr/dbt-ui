@@ -29,6 +29,13 @@ def main():
     try:
         owner = request("dictionaries", "POST", {
             "category": "owner", "owner_type": "system", "code": suffix, "label": suffix, "email": "owner@example.test"})
+        source = {"category": "source_system", "code": "crm_" + suffix, "label": suffix}
+        try:
+            request("dictionaries", "POST", source)
+        except HTTPError as error:
+            assert error.code == 400
+        else:
+            raise AssertionError("Source system accepted without an owner")
         system = request("dictionaries", "POST", {
             "category": "source_system", "code": "crm_" + suffix, "label": suffix, "owner_id": owner["id"]})
         data = {key + "_id": None for key in (
@@ -49,9 +56,14 @@ def main():
             assert error.code == 400
         else:
             raise AssertionError("RAW accepted a datamart status")
-        request("dictionaries/" + system["id"], "PATCH", {"owner_id": None})
+        try:
+            request("dictionaries/" + system["id"], "PATCH", {"owner_id": None})
+        except HTTPError as error:
+            assert error.code == 400
+        else:
+            raise AssertionError("Source system owner could be cleared")
         saved = request(path)
-        assert saved["status_id"] == data["status_id"] and "owner" not in saved["dictionaries"]
+        assert saved["status_id"] == data["status_id"] and saved["dictionaries"]["owner"]["id"] == owner["id"]
     finally:
         if obj:
             request("objects/" + obj["id"], "DELETE")

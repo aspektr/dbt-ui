@@ -276,6 +276,14 @@ export async function ensureDatabase() {
           CASE WHEN category = 'owner' THEN owner_type IS NOT NULL AND owner_type IN ('object','system')
           ELSE owner_type IS NULL END)`;
       });
+      await sql.begin(async tx => {
+        const applied = await tx`INSERT INTO catalog_migrations VALUES ('required_source_owner_v1')
+          ON CONFLICT DO NOTHING RETURNING name`;
+        if (!applied.length) return;
+        // Existing unassigned systems remain readable until an editor chooses their owner.
+        await tx`ALTER TABLE dictionary_values ADD CONSTRAINT source_system_requires_owner
+          CHECK (category <> 'source_system' OR owner_id IS NOT NULL) NOT VALID`;
+      });
     })().catch((error) => {
       schemaPromise = null;
       throw error;

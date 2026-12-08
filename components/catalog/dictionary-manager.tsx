@@ -39,6 +39,7 @@ export function DictionaryManager() {
 
   const hasEmail = dictionaryHasEmail(category);
 
+  const ownerRequired = category === "source_system";
   const assignmentLabel = category === "layer" ? "Форма регистрации" : "Владелец системы";
   const assignments = category === "layer"
     ? [{ id: "datamart", label: "Витрина данных" }, { id: "raw", label: "Сырые данные" }]
@@ -56,9 +57,9 @@ export function DictionaryManager() {
       </select>
     </label>;
     if (category !== "source_system" && category !== "layer") return null;
-    return <label className="grid gap-1 text-sm">{assignmentLabel}
-      <select className="rounded-md border bg-background p-2" value={value} onChange={event => change(event.target.value)}>
-        <option value="">Не назначено</option>
+    return <label className="grid gap-1 text-sm">{assignmentLabel}{ownerRequired && " *"}
+      <select className="rounded-md border bg-background p-2" required={ownerRequired} value={value} onChange={event => change(event.target.value)}>
+        <option value="" disabled={ownerRequired}>{ownerRequired ? "Выберите владельца системы" : "Не назначено"}</option>
         {assignments.map(option => <option key={option.id} value={option.id} disabled={"is_active" in option && !option.is_active && option.id !== value}>{option.label}</option>)}
       </select>
     </label>;
@@ -128,7 +129,7 @@ export function DictionaryManager() {
                 <div className="space-y-2"><Label htmlFor="label">Название</Label><Input id="label" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Клиенты" /></div>
                 {hasEmail && <div className="space-y-2"><Label htmlFor="email">Электронная почта</Label><Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></div>}
                 {assignmentSelect(assignment, setAssignment)}
-                <Button disabled={(hasEmail && !email.trim()) || !code.trim() || !label.trim() || saving} onClick={add}><Plus />Добавить</Button>
+                <Button disabled={(ownerRequired && !assignment) || (hasEmail && !email.trim()) || !code.trim() || !label.trim() || saving} onClick={add}><Plus />Добавить</Button>
               </CardContent>
             </Card>
             <Card>
@@ -137,7 +138,7 @@ export function DictionaryManager() {
                 {(data?.[category] ?? []).map((item) => (
                   <div key={item.id} className="grid gap-3 rounded-lg border border-border p-3 md:grid-cols-[1fr_1fr_auto] md:items-center">
                     <div><div className="font-medium">{item.label}</div><div className="text-xs text-muted-foreground">{item.code}{item.is_system ? " · системное" : ""}</div></div>
-                    <Input defaultValue={item.label} onBlur={async (e) => { if (e.target.value.trim() !== item.label) { await patchDictionaryValue(item.id, { label: e.target.value }); await reload(); } }} />
+                    <Input disabled={ownerRequired && !item.owner_id} defaultValue={item.label} onBlur={async (e) => { if (e.target.value.trim() !== item.label) { await patchDictionaryValue(item.id, { label: e.target.value }); await reload(); } }} />
                     {assignmentSelect(item.owner_type ?? item.registration_form ?? item.owner_id ?? "", async value => {
                       try {
                         await patchDictionaryValue(item.id, assignmentFields(value));
@@ -161,7 +162,7 @@ export function DictionaryManager() {
                           }
                         }} />
                     )}
-                    <div className="flex items-center gap-2"><Label htmlFor={`active-${item.id}`} className="font-normal">Активно</Label><Switch id={`active-${item.id}`} checked={item.is_active} onCheckedChange={async (checked) => { await patchDictionaryValue(item.id, { is_active: checked }); await reload(); }} /></div>
+                    <div className="flex items-center gap-2"><Label htmlFor={`active-${item.id}`} className="font-normal">Активно</Label><Switch id={`active-${item.id}`} disabled={ownerRequired && !item.owner_id} checked={item.is_active} onCheckedChange={async (checked) => { await patchDictionaryValue(item.id, { is_active: checked }); await reload(); }} /></div>
                   </div>
                 ))}
                 {(data?.[category] ?? []).length === 0 ? <p className="text-sm text-muted-foreground">Нет значений.</p> : null}

@@ -67,6 +67,7 @@ export async function createDictionaryValue(input: {
   if (!code || !label) throw new Error("code_and_label_required");
   const email = dictionaryHasEmail(input.category) ? validateContactEmail(input.email) : null;
   return sql.begin(async tx => {
+    if (input.category === "source_system" && !input.owner_id) throw new Error("Выберите владельца системы");
     if (input.owner_id) {
       if (input.category !== "source_system") throw new Error("Владелец назначается системе-источнику");
       await validateOwner(tx, input.owner_id, "system");
@@ -102,6 +103,8 @@ export async function updateDictionaryValue(
     const label = input.label?.trim() || String(existing.label);
     const email = dictionaryHasEmail(existing.category) && input.email !== undefined
       ? validateContactEmail(input.email) : null;
+    const ownerId = input.owner_id === undefined ? existing.owner_id : input.owner_id;
+    if (existing.category === "source_system" && !ownerId) throw new Error("Выберите владельца системы");
     if (input.owner_id && existing.category !== "source_system") throw new Error("Некорректный справочник владельца");
     if (input.owner_id) await validateOwner(tx, input.owner_id, "system", existing.owner_id);
     if (input.owner_type !== undefined && input.owner_type !== existing.owner_type) {
@@ -121,7 +124,7 @@ export async function updateDictionaryValue(
     const [row] = await tx`
       UPDATE dictionary_values
       SET registration_form = ${input.registration_form === undefined ? existing.registration_form : input.registration_form},
-          owner_id = ${input.owner_id === undefined ? existing.owner_id : input.owner_id},
+          owner_id = ${ownerId},
           owner_type = ${input.owner_type ?? existing.owner_type},
           email = COALESCE(${email}, email), label = ${label}, is_active = ${active}, sort_order = ${order}, updated_at = now()
       WHERE id = ${id}
