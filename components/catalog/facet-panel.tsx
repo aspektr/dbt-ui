@@ -143,7 +143,7 @@ export function FacetPanel({
 
         <Accordion type="multiple" defaultValue={[]}>
           <AccordionItem value="row_count">
-            <AccordionTrigger className="text-sm">
+            <AccordionTrigger className="text-sm" title="Количество диапазонов в списке">
               <span className="flex items-center gap-2">
                 Количество новых строк
                 <Badge
@@ -184,10 +184,13 @@ export function FacetPanel({
             const facet = facets?.[cfg.key];
             const selected = filters[cfg.filterKey] as string[];
             const values = facet?.values ?? [];
+            const countHint = selected.length > 0
+              ? `Доступно значений: ${values.length}. Выбрано значений: ${selected.length} (в скобках).`
+              : `Доступно значений: ${values.length}.`;
 
             return (
               <AccordionItem key={cfg.key} value={cfg.key}>
-                <AccordionTrigger className="text-sm">
+                <AccordionTrigger className="text-sm" title={countHint} aria-label={`${cfg.title}. ${countHint}`}>
                   <span className="flex items-center gap-2">
                     {cfg.title}
                     <Badge
