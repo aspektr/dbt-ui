@@ -15,6 +15,7 @@ import { Switch } from "@/components/ui/switch";
 import {
   DICTIONARY_CATEGORIES,
   DICTIONARY_LABELS,
+  OWNER_TYPES,
   dictionaryHasEmail,
   type DictionaryCategory,
 } from "@/lib/catalog/editor-types";
@@ -41,18 +42,24 @@ export function DictionaryManager() {
   const assignmentLabel = category === "layer" ? "Форма регистрации" : "Владелец системы";
   const assignments = category === "layer"
     ? [{ id: "datamart", label: "Витрина данных" }, { id: "raw", label: "Сырые данные" }]
-    : data?.owner ?? [];
+    : data?.owner.filter(owner => owner.owner_type === "system") ?? [];
   function assignmentFields(value: string) {
+    if (category === "owner") return { owner_type: value === "system" ? "system" : "object" } as const;
     if (category === "source_system") return { owner_id: value || null };
     if (category === "layer") return { registration_form: value === "raw" || value === "datamart" ? value : null } as const;
     return {};
   }
   function assignmentSelect(value: string, change: (value: string) => void) {
+    if (category === "owner") return <label className="grid gap-1 text-sm">Тип владельца
+      <select className="rounded-md border bg-background p-2" value={value || "object"} onChange={event => change(event.target.value)}>
+        {Object.entries(OWNER_TYPES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+      </select>
+    </label>;
     if (category !== "source_system" && category !== "layer") return null;
     return <label className="grid gap-1 text-sm">{assignmentLabel}
       <select className="rounded-md border bg-background p-2" value={value} onChange={event => change(event.target.value)}>
         <option value="">Не назначено</option>
-        {assignments.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+        {assignments.map(option => <option key={option.id} value={option.id} disabled={"is_active" in option && !option.is_active && option.id !== value}>{option.label}</option>)}
       </select>
     </label>;
   }
@@ -131,7 +138,7 @@ export function DictionaryManager() {
                   <div key={item.id} className="grid gap-3 rounded-lg border border-border p-3 md:grid-cols-[1fr_1fr_auto] md:items-center">
                     <div><div className="font-medium">{item.label}</div><div className="text-xs text-muted-foreground">{item.code}{item.is_system ? " · системное" : ""}</div></div>
                     <Input defaultValue={item.label} onBlur={async (e) => { if (e.target.value.trim() !== item.label) { await patchDictionaryValue(item.id, { label: e.target.value }); await reload(); } }} />
-                    {assignmentSelect(item.registration_form ?? item.owner_id ?? "", async value => {
+                    {assignmentSelect(item.owner_type ?? item.registration_form ?? item.owner_id ?? "", async value => {
                       try {
                         await patchDictionaryValue(item.id, assignmentFields(value));
                         await reload();

@@ -42,6 +42,7 @@ export function addDictionaryValue(input: {
   email?: string | null;
   registration_form?: DictionaryValue["registration_form"];
   owner_id?: string | null;
+  owner_type?: DictionaryValue["owner_type"];
 }) {
   return request<DictionaryValue>("/catalog-api/dictionaries", {
     method: "POST",

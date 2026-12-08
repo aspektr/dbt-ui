@@ -56,7 +56,7 @@ function DictionarySelect({
       <SelectTrigger className="w-full" aria-label={placeholder}><SelectValue placeholder={placeholder} /></SelectTrigger>
       <SelectContent>
         <SelectItem value="none">Не выбрано</SelectItem>
-        {(dictionaries?.[category] ?? []).map((item) => (
+        {(dictionaries?.[category] ?? []).filter(item => category !== "owner" || item.owner_type === "object").map((item) => (
           <SelectItem key={item.id} value={item.id} disabled={!item.is_active && item.id !== value}>{category === "column_type" ? `${item.code} — ${item.label}` : item.label}{!item.is_active ? " (неактивно)" : ""}</SelectItem>
         ))}
       </SelectContent>
@@ -289,7 +289,7 @@ export function ObjectForm({ objectId }: { objectId?: string }) {
                 const system = dictionaries?.source_system.find(item => item.id === id);
                 setForm({ ...form, source_system_id: id, source_name: !form.source_name || form.source_name === sourceSystem?.code ? system?.code ?? "" : form.source_name });
               }} />
-              <span className="text-sm text-muted-foreground">Владелец системы: {systemOwner?.label ?? "не указан"}</span>
+              <span className="text-sm text-muted-foreground">Владелец системы: {sourceSystem?.owner_label ?? systemOwner?.label ?? "не указан"}</span>
             </div>
             {([["source_object", "Объект в источнике"], ["source_name", "Имя dbt source *"], ["source_schema", "Физическая схема в хранилище *"]] as const).map(([key, label]) =>
               <div className="grid gap-2" key={key}><Label htmlFor={key}>{label}</Label><Input id={key} value={form[key] ?? ""} onChange={e => update(key, e.target.value)} /></div>)}
@@ -312,7 +312,7 @@ export function ObjectForm({ objectId }: { objectId?: string }) {
             />
             {([
               ["steward_id", "steward", "Стьюард данных"],
-              ["owner_id", "owner", "Владелец"],
+              ["owner_id", "owner", "Владелец объекта"],
               ["tech_user_id", "tech_user", "Учетная запись airflow (tech_user)"],
               ["environment_id", "environment", "Среда"],
               ["department_id", "department", "Технологический стек"],

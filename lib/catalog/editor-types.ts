@@ -31,6 +31,9 @@ export const LOAD_MODES = {
   cdc: "Поток изменений (CDC)",
 } as const;
 
+export const OWNER_TYPES = { object: "Владелец объекта", system: "Владелец системы" } as const;
+export type OwnerType = keyof typeof OWNER_TYPES;
+
 export type DictionaryValue = {
   id: string;
   category: DictionaryCategory;
@@ -38,6 +41,8 @@ export type DictionaryValue = {
   label: string;
   registration_form?: RegistrationForm | null;
   owner_id?: string | null;
+  owner_label?: string | null;
+  owner_type?: OwnerType;
   email?: string | null;
   sort_order: number;
   is_active: boolean;

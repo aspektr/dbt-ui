@@ -1,7 +1,7 @@
 -- Run on the test database after catalog initialization.
 BEGIN;
-INSERT INTO dictionary_values (id, category, code, label, email)
-VALUES ('demo-crm-owner', 'owner', 'demo_crm_owner', 'Владелец CRM', 'crm@example.test')
+INSERT INTO dictionary_values (id, category, code, label, email, owner_type)
+VALUES ('demo-crm-owner', 'owner', 'demo_crm_owner', 'Владелец CRM', 'crm@example.test', 'system')
 ON CONFLICT (category, code) DO NOTHING;
 INSERT INTO dictionary_values (id, category, code, label, owner_id)
 SELECT 'demo-crm', 'source_system', 'crm', 'CRM', id FROM dictionary_values

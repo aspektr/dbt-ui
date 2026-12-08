@@ -28,7 +28,7 @@ def main():
     owner = system = obj = None
     try:
         owner = request("dictionaries", "POST", {
-            "category": "owner", "code": suffix, "label": suffix, "email": "owner@example.test"})
+            "category": "owner", "owner_type": "system", "code": suffix, "label": suffix, "email": "owner@example.test"})
         system = request("dictionaries", "POST", {
             "category": "source_system", "code": "crm_" + suffix, "label": suffix, "owner_id": owner["id"]})
         data = {key + "_id": None for key in (

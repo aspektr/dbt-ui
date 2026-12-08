@@ -8,6 +8,7 @@ import type {
   CatalogObjectInput,
   CatalogObjectRecord,
   DictionaryCategory,
+  OwnerType,
   DictionaryValue,
 } from "@/lib/catalog/editor-types";
 
@@ -25,7 +26,8 @@ function asDictionary(row: Row): DictionaryValue {
     label: String(row.label),
     ...(dictionaryHasEmail(row.category) ? { email: row.email ? String(row.email) : null } : {}),
     ...(row.category === "layer" ? { registration_form: row.registration_form as DictionaryValue["registration_form"] } : {}),
-    ...(row.category === "source_system" ? { owner_id: row.owner_id ? String(row.owner_id) : null } : {}),
+    ...(row.category === "owner" ? { owner_type: row.owner_type as OwnerType } : {}),
+    ...(row.category === "source_system" ? { owner_id: row.owner_id ? String(row.owner_id) : null, owner_label: row.owner_label ? String(row.owner_label) : null } : {}),
     sort_order: Number(row.sort_order),
     is_active: Boolean(row.is_active),
     is_system: Boolean(row.is_system),
@@ -34,9 +36,9 @@ function asDictionary(row: Row): DictionaryValue {
 
 export async function listDictionaryValues(includeInactive = false) {
   await ensureDatabase();
-  const rows = includeInactive
-    ? await sql`SELECT * FROM dictionary_values ORDER BY category, sort_order, label`
-    : await sql`SELECT * FROM dictionary_values WHERE is_active = true ORDER BY category, sort_order, label`;
+  const rows = await sql`SELECT d.*, o.label AS owner_label FROM dictionary_values d
+    LEFT JOIN dictionary_values o ON o.id = d.owner_id
+    WHERE ${includeInactive} OR d.is_active ORDER BY d.category, d.sort_order, d.label`;
   return rows.map((row) => asDictionary(row as Row));
 }
 
@@ -53,6 +55,7 @@ export async function createDictionaryValue(input: {
   code: string;
   label: string;
   email?: string | null;
+  owner_type?: OwnerType;
   registration_form?: DictionaryValue["registration_form"];
   owner_id?: string | null;
 }) {
@@ -63,24 +66,29 @@ export async function createDictionaryValue(input: {
   const label = input.label.trim();
   if (!code || !label) throw new Error("code_and_label_required");
   const email = dictionaryHasEmail(input.category) ? validateContactEmail(input.email) : null;
-  const owner = await systemOwner(input.category, input.owner_id);
-  const [row] = await sql`
-    INSERT INTO dictionary_values (id, category, code, label, email, registration_form, owner_id, sort_order)
-    VALUES (
-      ${randomUUID()}, ${input.category}, ${code}, ${label}, ${email}, ${input.registration_form ?? null}, ${owner},
-      COALESCE((SELECT max(sort_order) + 10 FROM dictionary_values WHERE category = ${input.category}), 10)
-    )
-    RETURNING *
-  `;
-  return asDictionary(row as Row);
+  return sql.begin(async tx => {
+    if (input.owner_id) {
+      if (input.category !== "source_system") throw new Error("Владелец назначается системе-источнику");
+      await validateOwner(tx, input.owner_id, "system");
+    }
+    const ownerType = input.owner_type ?? (input.category === "owner" ? "object" : null);
+    const [row] = await tx`
+      INSERT INTO dictionary_values (id, category, code, label, email, registration_form, owner_id, owner_type, sort_order)
+      VALUES (
+        ${randomUUID()}, ${input.category}, ${code}, ${label}, ${email}, ${input.registration_form ?? null},
+        ${input.owner_id ?? null}, ${ownerType},
+        COALESCE((SELECT max(sort_order) + 10 FROM dictionary_values WHERE category = ${input.category}), 10)
+      )
+      RETURNING *
+    `;
+    return asDictionary(row as Row);
+  });
 }
 
-async function systemOwner(category: unknown, id?: string | null) {
-  if (!id) return null;
-  if (category !== "source_system") throw new Error("Владелец назначается системе-источнику");
-  const [owner] = await sql`SELECT id FROM dictionary_values WHERE id = ${id} AND category = 'owner'`;
-  if (!owner) throw new Error("Владелец отсутствует в справочнике");
-  return id;
+async function validateOwner(tx: postgres.TransactionSql, id: string, type: OwnerType, existingId?: unknown) {
+  const [owner] = await tx`SELECT id FROM dictionary_values WHERE id = ${id}
+    AND category = 'owner' AND owner_type = ${type} AND (is_active OR ${id === existingId}) FOR SHARE`;
+  if (!owner) throw new Error(type === "system" ? "Выберите владельца системы" : "Выберите владельца объекта");
 }
 
 export async function updateDictionaryValue(
@@ -88,7 +96,6 @@ export async function updateDictionaryValue(
   input: Partial<DictionaryValue>,
 ) {
   await ensureDatabase();
-  const owner = await systemOwner("source_system", input.owner_id);
   return sql.begin(async tx => {
     const [existing] = await tx`SELECT * FROM dictionary_values WHERE id = ${id} FOR UPDATE`;
     if (!existing) throw new Error("not_found");
@@ -96,6 +103,12 @@ export async function updateDictionaryValue(
     const email = dictionaryHasEmail(existing.category) && input.email !== undefined
       ? validateContactEmail(input.email) : null;
     if (input.owner_id && existing.category !== "source_system") throw new Error("Некорректный справочник владельца");
+    if (input.owner_id) await validateOwner(tx, input.owner_id, "system", existing.owner_id);
+    if (input.owner_type !== undefined && input.owner_type !== existing.owner_type) {
+      const [used] = await tx`SELECT EXISTS (SELECT FROM dictionary_values WHERE owner_id = ${id})
+        OR EXISTS (SELECT FROM catalog_objects WHERE owner_id = ${id} AND deleted_at IS NULL) AS assigned`;
+      if (used.assigned) throw new Error("Для смены типа сначала переназначьте владельца");
+    }
     if (input.registration_form !== undefined && input.registration_form !== existing.registration_form) {
       const [used] = await tx`SELECT id FROM catalog_objects WHERE layer_id = ${id} AND deleted_at IS NULL LIMIT 1`;
       if (used && (existing.registration_form === "raw" || input.registration_form === "raw"))
@@ -108,7 +121,8 @@ export async function updateDictionaryValue(
     const [row] = await tx`
       UPDATE dictionary_values
       SET registration_form = ${input.registration_form === undefined ? existing.registration_form : input.registration_form},
-          owner_id = ${input.owner_id === undefined ? existing.owner_id : owner},
+          owner_id = ${input.owner_id === undefined ? existing.owner_id : input.owner_id},
+          owner_type = ${input.owner_type ?? existing.owner_type},
           email = COALESCE(${email}, email), label = ${label}, is_active = ${active}, sort_order = ${order}, updated_at = now()
       WHERE id = ${id}
       RETURNING *
@@ -402,6 +416,7 @@ async function prepareRegistration(tx: postgres.TransactionSql, input: CatalogOb
     input.owner_id = null;
     input.domain_id = null;
   } else {
+    if (input.owner_id) await validateOwner(tx, input.owner_id, "object", existing?.owner_id);
     input.source_system_id = null;
     input.source_name = input.source_schema = input.source_object = input.load_mode = null;
   }
@@ -445,7 +460,7 @@ export async function updateCatalogObject(id: string, rawInput: CatalogObjectInp
   const input = normalizeInput(rawInput);
   await sql.begin(async (tx) => {
     const [existing] = await tx`
-      SELECT row_count_period_id, tech_user_id, layer_id, source_system_id, status_id FROM catalog_objects
+      SELECT row_count_period_id, tech_user_id, layer_id, source_system_id, status_id, owner_id FROM catalog_objects
       WHERE id = ${id} AND deleted_at IS NULL FOR UPDATE
     `;
     if (!existing) throw new Error("not_found");

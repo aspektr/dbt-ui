@@ -84,7 +84,7 @@ export function importModel(
     if (value == null) return null;
     const code = mapping(value) ? value.code : value;
     const label = mapping(value) ? value.label : value;
-    const active = dictionaries[category].filter(item => item.is_active);
+    const active = dictionaries[category].filter(item => item.is_active && (category !== "owner" || item.owner_type === "object"));
     const matches = active.filter(item => item.code === code);
     const candidates = matches.length ? matches : active.filter(item => item.label === label);
     if (candidates.length === 1) return candidates[0].id;

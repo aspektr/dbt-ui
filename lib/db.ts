@@ -260,6 +260,22 @@ export async function ensureDatabase() {
         await tx`UPDATE dictionary_values SET registration_form = CASE code WHEN 'src' THEN 'raw' ELSE 'datamart' END
           WHERE category = 'layer' AND code IN ('src', 'dm')`;
       });
+      await sql.begin(async tx => {
+        const applied = await tx`INSERT INTO catalog_migrations VALUES ('owner_types_v1')
+          ON CONFLICT DO NOTHING RETURNING name`;
+        if (!applied.length) return;
+        await tx`ALTER TABLE dictionary_values ADD COLUMN owner_type text`;
+        const [shared] = await tx`SELECT s.owner_id FROM dictionary_values s
+          JOIN catalog_objects o ON o.owner_id = s.owner_id
+          WHERE s.category = 'source_system' AND o.deleted_at IS NULL LIMIT 1`;
+        if (shared) throw new Error(`Разделите назначения владельца ${shared.owner_id} для системы и объекта перед миграцией`);
+        await tx`UPDATE dictionary_values o SET owner_type = CASE WHEN EXISTS (
+          SELECT FROM dictionary_values s WHERE s.category = 'source_system' AND s.owner_id = o.id
+        ) THEN 'system' ELSE 'object' END WHERE o.category = 'owner'`;
+        await tx`ALTER TABLE dictionary_values ADD CONSTRAINT dictionary_owner_type CHECK (
+          CASE WHEN category = 'owner' THEN owner_type IS NOT NULL AND owner_type IN ('object','system')
+          ELSE owner_type IS NULL END)`;
+      });
     })().catch((error) => {
       schemaPromise = null;
       throw error;
