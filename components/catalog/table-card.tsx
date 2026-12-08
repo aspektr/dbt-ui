@@ -73,7 +73,7 @@ export function TableCard({
       <CardContent className="p-4 pt-3">
         <div className="flex flex-wrap gap-1">
           {item.domain ? <Badge variant="secondary">Домен: {item.domain}</Badge> : null}
-          {item.owner ? <Badge variant="secondary">Владелец: {item.owner}</Badge> : null}
+          {item.owner ? <Badge variant="secondary">{item.source_name ? "Владелец системы" : "Владелец"}: {item.owner}</Badge> : null}
           {item.steward ? <Badge variant="secondary">Стьюард: {item.steward}</Badge> : null}
           {item.layer ? <Badge variant="secondary">Слой: {item.layer}</Badge> : null}
           {item.environment ? <Badge variant="secondary">Среда: {item.environment}</Badge> : null}

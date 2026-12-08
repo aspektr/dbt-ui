@@ -10,7 +10,8 @@ import { importModel, readModels } from "@/lib/catalog/yaml-import";
 
 type Models = ReturnType<typeof readModels>;
 
-export function YamlImport({ dictionaries, consumers, dirty, disabled, onApply }: {
+export function YamlImport({ raw, dictionaries, consumers, dirty, disabled, onApply }: {
+  raw: boolean;
   dictionaries: DictionaryMap;
   consumers: ConsumerDirectoryValue[];
   dirty: boolean;
@@ -27,10 +28,12 @@ export function YamlImport({ dictionaries, consumers, dirty, disabled, onApply }
   const current = useRef({ dirty, disabled });
   useLayoutEffect(() => { current.current = { dirty, disabled }; }, [dirty, disabled]);
 
+  useLayoutEffect(() => () => { current.current.disabled = true; }, []);
+
   function apply(model: Models[number]) {
     setError("");
     try {
-      const { form, warnings } = importModel(model, dictionaries, consumers);
+      const { form, warnings } = importModel(model, dictionaries, consumers, raw);
       if (current.current.disabled) return;
       if (current.current.dirty && !window.confirm("Заменить текущие значения формы данными из YAML?")) return;
       onApply(form);
@@ -48,7 +51,7 @@ export function YamlImport({ dictionaries, consumers, dirty, disabled, onApply }
     setReading(true);
     try {
       if (!/\.ya?ml$/i.test(file.name)) throw new Error("Выберите файл .yml или .yaml.");
-      const models = readModels(await file.text());
+      const models = readModels(await file.text(), raw);
       if (models.length === 1) apply(models[0]);
       else setChoices(models);
     } catch (reason) {
@@ -70,11 +73,11 @@ export function YamlImport({ dictionaries, consumers, dirty, disabled, onApply }
       </Button>
       {choices.length > 0 && (
         <div className="flex flex-wrap items-center gap-3">
-          <label htmlFor="yaml-model">Модель из YAML</label>
+          <label htmlFor="yaml-model">{raw ? "Таблица источника" : "Модель из YAML"}</label>
           <select className="rounded-md border bg-background p-2" id="yaml-model" value={selected}
             onChange={event => setSelected(event.target.value)}>
-            <option value="" disabled>Выберите модель</option>
-            {choices.map((model, index) => <option key={index} value={index}>{model.name}</option>)}
+            <option value="" disabled>Выберите объект</option>
+            {choices.map((model, index) => <option key={index} value={index}>{raw ? String(model.source_name) + "." : ""}{model.name}</option>)}
           </select>
           <Button type="button" disabled={selected === "" || disabled} onClick={() => apply(choices[Number(selected)])}>Заполнить форму</Button>
           <Button type="button" variant="ghost" onClick={() => { setChoices([]); setError(""); }}>Отмена</Button>
@@ -82,7 +85,7 @@ export function YamlImport({ dictionaries, consumers, dirty, disabled, onApply }
       )}
       {error && <Alert variant="destructive"><AlertTitle>Ошибка импорта YAML</AlertTitle><AlertDescription className="whitespace-pre-wrap">{error}</AlertDescription></Alert>}
       {notice && <div role="status" className="text-sm">
-        Данные модели «{notice.name}» перенесены в форму. Проверьте их перед сохранением.
+        Данные объекта «{notice.name}» перенесены в форму. Проверьте их перед сохранением.
         {notice.warnings.length > 0 && <details className="mt-2">
           <summary className="cursor-pointer">Предупреждения ({notice.warnings.length})</summary>
           <ul className="mt-1 list-disc space-y-1 pl-5">{notice.warnings.map((message, i) => <li key={i}>{message}</li>)}</ul>

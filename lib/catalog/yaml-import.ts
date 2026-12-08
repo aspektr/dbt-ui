@@ -1,5 +1,5 @@
 import { parseDocument } from "yaml";
-import { COLUMN_TEST_CODES, MODEL_TEST_CODES } from "./editor-types";
+import { COLUMN_TEST_CODES, MODEL_TEST_CODES, LOAD_MODES } from "./editor-types";
 import type { CatalogObjectInput, ConsumerDirectoryValue, DictionaryCategory } from "./editor-types";
 import type { DictionaryMap } from "./editor-client";
 import { EMPTY, EMPTY_COLUMN } from "./object-defaults";
@@ -18,11 +18,22 @@ function named(value: unknown): value is Fields & { name: string } {
   return mapping(value) && typeof value.name === "string" && Boolean(value.name.trim());
 }
 
-export function readModels(text: string) {
+export function readModels(text: string, raw = false): Array<Fields & { name: string }> {
   const doc = parseDocument(text, { prettyErrors: true });
   if (doc.errors.length) throw new Error(doc.errors[0].message);
   if (doc.warnings.length) throw new Error(doc.warnings[0].message);
   const root: unknown = doc.toJS({ maxAliasCount: 100 });
+  if (raw) {
+    if (!mapping(root) || !Array.isArray(root.sources) || !root.sources.length) throw new Error("Ожидается список sources.");
+    return root.sources.flatMap((source: unknown) => {
+      if (!named(source) || !Array.isArray(source.tables) || !source.tables.length) throw new Error("Укажите имя источника и список tables.");
+      return source.tables.map((table: unknown) => {
+        if (!named(table)) throw new Error("Укажите имя таблицы источника.");
+        if (table.identifier != null && table.identifier !== table.name) throw new Error("Импорт таблицы с отдельным identifier пока не поддерживается.");
+        return { ...table, source_name: source.name, source_schema: source.schema ?? source.name };
+      });
+    });
+  }
   if (!mapping(root) || !Array.isArray(root.models) || !root.models.length) {
     throw new Error("Ожидается непустой список models.");
   }
@@ -33,7 +44,7 @@ export function readModels(text: string) {
 }
 
 export function importModel(
-  model: Fields & { name: string }, dictionaries: DictionaryMap, directory: ConsumerDirectoryValue[],
+  model: Fields & { name: string }, dictionaries: DictionaryMap, directory: ConsumerDirectoryValue[], raw = false,
 ) {
   const warnings: string[] = [];
   const warn = (path: string, message: string) => warnings.push(`${path}: ${message}`);
@@ -114,9 +125,9 @@ export function importModel(
 
   const path = model.name;
   const commonKeys = ["name", "description", "config", "meta", "tests", "data_tests"];
-  unknownKeys(model, [...commonKeys, "columns"], path);
+  unknownKeys(model, [...commonKeys, "columns", ...(raw ? ["source_name", "source_schema", "identifier"] : [])], path);
   const meta = metadata(model, path, [...scalarCategories, "catalog_id", "display_name", "business_entities",
-    "business_processes", "consumers", "pii", "contains_confidential_data"]);
+    "source_system", "source_object", "load_mode", "business_processes", "consumers", "pii", "contains_confidential_data"]);
   const columns = model.columns === undefined ? [] : model.columns;
   if (!Array.isArray(columns)) throw new Error(`${path}.columns: ожидается список колонок.`);
   const form: CatalogObjectInput = {
@@ -141,7 +152,23 @@ export function importModel(
     }),
   };
   form.contains_pii = flag(meta.pii, path + ".meta.pii") || form.columns.some(col => col.contains_pii);
+  if (raw) {
+    form.status_id = resolve("raw_status", meta.status, path + ".meta.status");
+    form.source_name = string(model.source_name, "source.name");
+    form.source_schema = string(model.source_schema, "source.schema");
+    form.source_system_id = resolve("source_system", meta.source_system ?? form.source_name, path + ".meta.source_system");
+    form.source_object = string(meta.source_object, path + ".meta.source_object");
+    if (typeof meta.load_mode === "string" && Object.hasOwn(LOAD_MODES, meta.load_mode))
+      form.load_mode = meta.load_mode as keyof typeof LOAD_MODES;
+    else if (meta.load_mode != null) warn(path + ".meta.load_mode", "неизвестный режим загрузки");
+    const indicator = dictionaries.column_type.find(value => value.code === "KI");
+    for (const col of form.columns) {
+      if (indicator && col.column_type_id === indicator.id) col.column_type_id = null;
+      col.key_indicator_name = null;
+    }
+  }
   for (const category of scalarCategories) {
+    if (raw && (category === "status" || category === "domain" || category === "owner")) continue;
     if (meta[category] != null) form[`${category}_id`] = resolve(category, meta[category], path + ".meta." + category);
   }
   for (const [key, category] of [["business_entities", "entity"], ["business_processes", "process"]] as const) {

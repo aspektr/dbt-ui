@@ -60,6 +60,11 @@ export type TableHit = {
   schema: string;
   name: string;
   technical_name?: string;
+  source_name?: string | null;
+  source_system?: string | null;
+  source_schema?: string | null;
+  source_object?: string | null;
+  load_mode?: string | null;
   qualified_name: string;
   description: string | null;
   domain: string | null;
@@ -191,6 +196,11 @@ export type TableDetails = {
   schema: string;
   name: string;
   technical_name?: string;
+  source_name?: string | null;
+  source_system?: string | null;
+  source_schema?: string | null;
+  source_object?: string | null;
+  load_mode?: string | null;
   qualified_name: string;
   description: string | null;
   domain: string | null;

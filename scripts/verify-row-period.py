@@ -43,9 +43,10 @@ def main():
     payload = {
         "name": name, "technical_name": name, "description": "Period integration test",
         **{key + "_id": None for key in [
-            "row_count_bucket", "steward", "owner", "layer", "environment",
+            "row_count_bucket", "steward", "owner", "environment",
             "department", "domain", "status",
         ]},
+        "layer_id": next(v["id"] for v in dictionaries["layer"] if v["registration_form"] == "datamart"),
         "contains_pii": False, "contains_confidential_data": False,
         "entity_ids": [], "process_ids": [], "consumers": [], "model_tests": [], "columns": [],
     }

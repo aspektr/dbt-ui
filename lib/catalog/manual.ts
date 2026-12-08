@@ -1,3 +1,4 @@
+import { LOAD_MODES } from "./editor-types";
 import { stringify } from "yaml";
 import type { CatalogObjectRecord } from "@/lib/catalog/editor-types";
 import type { TableDetails, TableHit } from "@/lib/catalog/types";
@@ -22,6 +23,13 @@ export function recordToHit(record: CatalogObjectRecord): TableHit {
     id: record.id,
     object_id: record.id,
     source: "manual",
+    ...(record.source_name ? {
+      source_name: record.source_name,
+      source_schema: record.source_schema,
+      source_object: record.source_object,
+      source_system: record.dictionaries.source_system?.label,
+      load_mode: record.load_mode ? LOAD_MODES[record.load_mode] : null,
+    } : {}),
     database: "manual",
     schema: "catalog",
     name: record.name,
@@ -142,7 +150,11 @@ export function recordToYaml(record: CatalogObjectRecord) {
         layer: dictionaryMeta("layer"),
         environment: dictionaryMeta("environment"),
         department: dictionaryMeta("department"),
-        domain: dictionaryMeta("domain"),
+        ...(record.source_name ? {
+          source_system: dictionaryMeta("source_system"),
+          source_object: record.source_object,
+          load_mode: record.load_mode,
+        } : { domain: dictionaryMeta("domain") }),
         status: dictionaryMeta("status"),
         business_entities: record.entities.map((value) => ({
           code: value.code,
@@ -196,5 +208,8 @@ export function recordToYaml(record: CatalogObjectRecord) {
       };
     }),
   };
-  return stringify({ version: 2, models: [model] }, { lineWidth: 0 });
+  const resources = record.source_name
+    ? { sources: [{ name: record.source_name, schema: record.source_schema, tables: [model] }] }
+    : { models: [model] };
+  return stringify({ version: 2, ...resources }, { lineWidth: 0 });
 }

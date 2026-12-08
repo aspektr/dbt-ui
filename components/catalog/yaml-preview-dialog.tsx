@@ -176,7 +176,7 @@ export function YamlPreviewDialog({ objectId, technicalName }: YamlPreviewDialog
         <DialogHeader>
           <DialogTitle>Preview YAML</DialogTitle>
           <DialogDescription>
-            Валидированный dbt YAML для модели {technicalName}.
+            Валидированный dbt YAML для объекта {technicalName}.
           </DialogDescription>
         </DialogHeader>
 

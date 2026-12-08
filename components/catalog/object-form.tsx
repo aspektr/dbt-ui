@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Plus, Save, Trash2 } from "lucide-react";
+import { LOAD_MODES } from "@/lib/catalog/editor-types";
 import { EMPTY, EMPTY_COLUMN } from "@/lib/catalog/object-defaults";
 import { YamlImport } from "./yaml-import";
 import { AppHeader } from "@/components/catalog/app-header";
@@ -91,6 +92,7 @@ function DictionaryChecks({
 
 export function ObjectForm({ objectId }: { objectId?: string }) {
   const router = useRouter();
+  const [importDirty, setImportDirty] = useState(false);
   const [form, setForm] = useState<CatalogObjectInput>(EMPTY);
   const [dictionaries, setDictionaries] = useState<DictionaryMap | null>(null);
   const [consumerDirectory, setConsumerDirectory] = useState<ConsumerDirectoryValue[]>([]);
@@ -108,10 +110,10 @@ export function ObjectForm({ objectId }: { objectId?: string }) {
       objectId ? getCatalogObject(objectId) : Promise.resolve(null),
     ])
       .then(([dictionaryData, consumers, objects, object]) => {
-        for (const category of ["row_count_bucket", "row_count_period", "tech_user"] as const) {
+        for (const category of ["row_count_bucket", "row_count_period", "tech_user", "layer", "status", "source_system", "owner"] as const) {
           const selected = object?.dictionaries[category];
-          if (selected && !dictionaryData[category].some((item) => item.id === selected.id)) {
-            dictionaryData[category].push(selected);
+          if (selected && !dictionaryData[selected.category].some((item) => item.id === selected.id)) {
+            dictionaryData[selected.category].push(selected);
           }
         }
         for (const column of object?.columns ?? []) {
@@ -122,7 +124,7 @@ export function ObjectForm({ objectId }: { objectId?: string }) {
         }
         setDictionaries(dictionaryData);
         setConsumerDirectory(consumers);
-        setCatalogObjects(objects);
+        setCatalogObjects(objects.filter(item => !item.source_name));
         if (object) {
           setForm({
             ...object,
@@ -139,14 +141,37 @@ export function ObjectForm({ objectId }: { objectId?: string }) {
 
   const technicalNameValid = /^[a-z][a-z0-9_]*$/.test(form.technical_name.trim());
   const indicatorType = dictionaries?.column_type.find(type => type.code === "KI");
-  const canSave = technicalNameValid && form.columns.every(column =>
+  const layer = dictionaries?.layer.find(item => item.id === form.layer_id);
+  const raw = layer?.registration_form === "raw";
+  const sourceSystem = dictionaries?.source_system.find(item => item.id === form.source_system_id);
+  const systemOwner = dictionaries?.owner.find(item => item.id === sourceSystem?.owner_id);
+  const canSave = (!raw || (sourceSystem && form.source_name?.trim() && form.source_schema?.trim())) && technicalNameValid && form.columns.every(column =>
     !indicatorType || column.column_type_id !== indicatorType.id || column.key_indicator_name?.trim());
 
+  function changeLayer(id: string) {
+    const nextRaw = dictionaries?.layer.find(item => item.id === id)?.registration_form === "raw";
+    if (nextRaw === raw) return update("layer_id", id);
+    const fields = raw
+      ? [[form.source_system_id, "Система-источник"], [form.source_name, "Имя dbt source"],
+         [form.source_schema, "Физическая схема"], [form.source_object, "Объект в источнике"], [form.load_mode, "Режим загрузки"]]
+      : [[form.domain_id, "Домен"], [form.owner_id, "Владелец"],
+         [indicatorType && form.columns.some(col => col.column_type_id === indicatorType.id), "Ключевые показатели"]];
+    if (form.status_id && (objectId || form.layer_id)) fields.push([form.status_id, "Статус"]);
+    const losses = fields.filter(([value]) => value).map(([, label]) => label);
+    if (losses.length && !window.confirm("При смене слоя будут очищены поля: " + losses.join(", ") + ". Продолжить?")) return;
+    setForm({ ...form, layer_id: id, status_id: null, domain_id: null, owner_id: null,
+      source_system_id: null, source_name: null, source_schema: null, source_object: null, load_mode: null,
+      columns: form.columns.map(col => indicatorType && col.column_type_id === indicatorType.id
+        ? { ...col, column_type_id: null, key_indicator_name: null } : col) });
+  }
+
   function update<K extends keyof CatalogObjectInput>(key: K, value: CatalogObjectInput[K]) {
+    if (key !== "layer_id") setImportDirty(true);
     setForm((current) => ({ ...current, [key]: value }));
   }
 
   function updateColumn(index: number, patch: Partial<CatalogColumnInput>) {
+    setImportDirty(true);
     setForm((current) => {
       const columns = current.columns.map((column, i) => i === index ? { ...column, ...patch } : column);
       const containsColumnPii = columns.some((column) => column.contains_pii);
@@ -160,6 +185,7 @@ export function ObjectForm({ objectId }: { objectId?: string }) {
   }
 
   function removeColumn(index: number) {
+    setImportDirty(true);
     setForm((current) => {
       const removedColumnHadPii = current.columns[index]?.contains_pii === true;
       const columns = current.columns.filter((_, i) => i !== index);
@@ -210,23 +236,33 @@ export function ObjectForm({ objectId }: { objectId?: string }) {
           <h1 className="text-2xl font-semibold">{objectId ? "Редактирование объекта" : "Новый объект каталога"}</h1>
           <p className="mt-1 text-sm text-muted-foreground">Сохранённые метаданные сразу появятся в каталоге и YAML preview.</p>
         </div>
+        {error && <Alert variant="destructive"><AlertTitle>Ошибка</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
+        <div className="grid max-w-lg gap-2"><Label htmlFor="registration-layer">Слой</Label>
+          <select id="registration-layer" className="rounded-md border bg-background p-2" value={form.layer_id ?? ""} onChange={event => changeLayer(event.target.value)}>
+            <option value="" disabled>Выберите слой</option>
+            {dictionaries?.layer.filter(item => (item.is_active && item.registration_form) || item.id === form.layer_id)
+              .map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+          </select>
+        </div>
+        {(form.layer_id || objectId) && dictionaries && <>
         {!objectId && dictionaries && (
-          <YamlImport
+          <YamlImport key={form.layer_id} raw={raw}
             dictionaries={dictionaries}
             consumers={consumerDirectory}
-            dirty={form !== EMPTY}
+            dirty={importDirty}
             disabled={saving}
             onApply={(draft) => {
-              setForm(draft);
+              setImportDirty(true);
+              setForm({ ...draft, layer_id: form.layer_id });
               setPiiDiagnostic(null);
               setError(null);
             }}
           />
         )}
-        {error ? <Alert variant="destructive"><AlertTitle>Ошибка</AlertTitle><AlertDescription>{error}</AlertDescription></Alert> : null}
+
 
         <Card>
-          <CardHeader><CardTitle>Общая информация</CardTitle><CardDescription>Обязательно только техническое имя dbt. Если название не заполнено, при сохранении будет использовано техническое имя.</CardDescription></CardHeader>
+          <CardHeader><CardTitle>{raw ? "Сырые данные" : "Витрина данных"}</CardTitle><CardDescription>Укажите техническое имя dbt. Если название не заполнено, при сохранении будет использовано техническое имя.</CardDescription></CardHeader>
           <CardContent className="grid gap-4">
             <div className="space-y-2"><Label htmlFor="name">Название</Label><Input id="name" value={form.name} onChange={(e) => update("name", e.target.value)} /></div>
             <div className="space-y-2">
@@ -240,10 +276,30 @@ export function ObjectForm({ objectId }: { objectId?: string }) {
               />
               <p className="text-xs text-muted-foreground">Только латинские строчные буквы, цифры и подчёркивания; первый символ — буква.</p>
             </div>
-            <div className="space-y-2 md:col-span-2"><Label htmlFor="description">Описание витрины</Label><Textarea id="description" value={form.description} onChange={(e) => update("description", e.target.value)} /></div>
+            <div className="space-y-2 md:col-span-2"><Label htmlFor="description">{raw ? "Описание данных" : "Описание витрины"}</Label><Textarea id="description" value={form.description} onChange={(e) => update("description", e.target.value)} /></div>
           </CardContent>
         </Card>
 
+        {raw && <Card>
+          <CardHeader><CardTitle>Источник и загрузка</CardTitle></CardHeader>
+          <CardContent className="grid gap-4 md:grid-cols-2">
+            <div className="grid gap-2"><Label>Система-источник *</Label>
+              <DictionarySelect dictionaries={dictionaries} category="source_system" value={form.source_system_id ?? null} placeholder="Система-источник" onChange={id => {
+                setImportDirty(true);
+                const system = dictionaries?.source_system.find(item => item.id === id);
+                setForm({ ...form, source_system_id: id, source_name: !form.source_name || form.source_name === sourceSystem?.code ? system?.code ?? "" : form.source_name });
+              }} />
+              <span className="text-sm text-muted-foreground">Владелец системы: {systemOwner?.label ?? "не указан"}</span>
+            </div>
+            {([["source_object", "Объект в источнике"], ["source_name", "Имя dbt source *"], ["source_schema", "Физическая схема в хранилище *"]] as const).map(([key, label]) =>
+              <div className="grid gap-2" key={key}><Label htmlFor={key}>{label}</Label><Input id={key} value={form[key] ?? ""} onChange={e => update(key, e.target.value)} /></div>)}
+            <label className="grid gap-2 text-sm">Режим загрузки
+              <select className="rounded-md border bg-background p-2" value={form.load_mode ?? ""} onChange={e => update("load_mode", e.target.value as CatalogObjectInput["load_mode"] || null)}>
+                <option value="">Не выбрано</option>{Object.entries(LOAD_MODES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              </select>
+            </label>
+          </CardContent>
+        </Card>}
         <Card>
           <CardHeader><CardTitle>Классификация и ответственность</CardTitle></CardHeader>
           <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -258,12 +314,11 @@ export function ObjectForm({ objectId }: { objectId?: string }) {
               ["steward_id", "steward", "Стьюард данных"],
               ["owner_id", "owner", "Владелец"],
               ["tech_user_id", "tech_user", "Учетная запись airflow (tech_user)"],
-              ["layer_id", "layer", "Слой"],
               ["environment_id", "environment", "Среда"],
               ["department_id", "department", "Технологический стек"],
               ["domain_id", "domain", "Домен"],
-              ["status_id", "status", "Статус"],
-            ] as const).map(([key, category, label]) => (
+              ["status_id", raw ? "raw_status" : "status", "Статус"],
+            ] as const).filter(([key]) => !raw || (key !== "domain_id" && key !== "owner_id")).map(([key, category, label]) => (
               <div key={key} className="space-y-2"><Label>{label}</Label><DictionarySelect dictionaries={dictionaries} category={category} value={form[key] ?? null} onChange={(value) => update(key, value)} placeholder={label} /></div>
             ))}
             <div className="space-y-2 self-end md:col-span-2 lg:col-span-3">
@@ -302,7 +357,7 @@ export function ObjectForm({ objectId }: { objectId?: string }) {
                 <CardHeader className="flex-row items-center justify-between py-3"><CardTitle className="text-base">Колонка {index + 1}</CardTitle><Button variant="ghost" size="icon-sm" onClick={() => removeColumn(index)}><Trash2 /><span className="sr-only">Удалить</span></Button></CardHeader>
                 <CardContent className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-2"><Label>Название</Label><Input value={column.name} onChange={(e) => updateColumn(index, { name: e.target.value })} /></div>
-                  <div className="space-y-2"><Label>Тип колонки</Label><DictionarySelect dictionaries={dictionaries} category="column_type" value={column.column_type_id ?? null} onChange={(value) => updateColumn(index, { column_type_id: value, key_indicator_name: value === indicatorType?.id ? column.key_indicator_name : null })} placeholder="Тип колонки" /></div>
+                  <div className="space-y-2"><Label>Тип колонки</Label><DictionarySelect dictionaries={raw && dictionaries ? { ...dictionaries, column_type: dictionaries.column_type.filter(type => type.code !== "KI") } : dictionaries} category="column_type" value={column.column_type_id ?? null} onChange={(value) => updateColumn(index, { column_type_id: value, key_indicator_name: value === indicatorType?.id ? column.key_indicator_name : null })} placeholder="Тип колонки" /></div>
                   {indicatorType && column.column_type_id === indicatorType.id && (
                     <div className="space-y-2">
                       <Label htmlFor={`indicator-${index}`}>Название ключевого показателя *</Label>
@@ -361,6 +416,7 @@ export function ObjectForm({ objectId }: { objectId?: string }) {
             <Button disabled={!canSave || saving} onClick={submit}><Save />{saving ? "Сохранение…" : "Сохранить"}</Button>
           </div>
         </div>
+        </>}
       </div>
     </main>
   );

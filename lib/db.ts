@@ -54,6 +54,10 @@ CREATE TABLE IF NOT EXISTS dictionary_values (
 
 ALTER TABLE dictionary_values ADD COLUMN IF NOT EXISTS email text;
 
+ALTER TABLE dictionary_values ADD COLUMN IF NOT EXISTS registration_form text
+  CHECK (category = 'layer' AND registration_form IN ('raw', 'datamart') OR registration_form IS NULL);
+ALTER TABLE dictionary_values ADD COLUMN IF NOT EXISTS owner_id text REFERENCES dictionary_values(id);
+
 UPDATE dictionary_values
 SET code = lower(code), updated_at = now()
 WHERE category = 'layer' AND code <> lower(code);
@@ -85,6 +89,11 @@ CREATE TABLE IF NOT EXISTS catalog_objects (
 
 ALTER TABLE catalog_objects ADD COLUMN IF NOT EXISTS contains_confidential_data boolean NOT NULL DEFAULT false;
 ALTER TABLE catalog_objects ADD COLUMN IF NOT EXISTS row_count_period_id text REFERENCES dictionary_values(id);
+ALTER TABLE catalog_objects ADD COLUMN IF NOT EXISTS source_system_id text REFERENCES dictionary_values(id);
+ALTER TABLE catalog_objects ADD COLUMN IF NOT EXISTS source_object text;
+ALTER TABLE catalog_objects ADD COLUMN IF NOT EXISTS source_name text;
+ALTER TABLE catalog_objects ADD COLUMN IF NOT EXISTS source_schema text;
+ALTER TABLE catalog_objects ADD COLUMN IF NOT EXISTS load_mode text;
 ALTER TABLE catalog_objects ADD COLUMN IF NOT EXISTS tech_user_id text REFERENCES dictionary_values(id);
 
 ALTER TABLE catalog_objects
@@ -181,6 +190,8 @@ const seeds: Array<[string, string, string, string, number, boolean]> = [
   ["layer-ods", "layer", "ods", "ODS", 10, true],
   ["layer-dds", "layer", "dds", "DDS", 20, true],
   ["layer-core", "layer", "core", "CORE", 30, true],
+  ["layer-src", "layer", "src", "SRC", 50, true],
+  ["raw-status-registered", "raw_status", "registered", "Зарегистрирован", 10, true],
   ["layer-datamarts", "layer", "dm", "DATAMARTS", 40, true],
   ["env-prod", "environment", "prod", "prod", 10, true],
   ["env-test", "environment", "test", "test", 20, true],
@@ -241,6 +252,14 @@ export async function ensureDatabase() {
           ON CONFLICT (category, code) DO NOTHING
         `;
       }
+      await sql.begin(async tx => {
+        await tx`CREATE TABLE IF NOT EXISTS catalog_migrations (name text PRIMARY KEY)`;
+        const applied = await tx`INSERT INTO catalog_migrations VALUES ('raw_registration_v1')
+          ON CONFLICT DO NOTHING RETURNING name`;
+        if (!applied.length) return;
+        await tx`UPDATE dictionary_values SET registration_form = CASE code WHEN 'src' THEN 'raw' ELSE 'datamart' END
+          WHERE category = 'layer' AND code IN ('src', 'dm')`;
+      });
     })().catch((error) => {
       schemaPromise = null;
       throw error;

@@ -134,7 +134,7 @@ export function TableDetailsSheet({
                       <Badge variant="secondary">Домен: {details.domain}</Badge>
                     ) : null}
                     {details.owner ? (
-                      <Badge variant="secondary">Владелец: {details.owner}</Badge>
+                      <Badge variant="secondary">{details.source_name ? "Владелец системы" : "Владелец"}: {details.owner}</Badge>
                     ) : null}
                     {details.steward ? <Badge variant="secondary">Стьюард: {details.steward}</Badge> : null}
                     {details.layer ? <Badge variant="secondary">Слой: {details.layer}</Badge> : null}
@@ -159,6 +159,13 @@ export function TableDetailsSheet({
                     </div>
                   ) : null}
                   <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
+                    {details.source_name && <>
+                      <div>Система-источник</div><div>{details.source_system}</div>
+                      <div>Объект в источнике</div><div>{details.source_object ?? "—"}</div>
+                      <div>Имя dbt source</div><div>{details.source_name}</div>
+                      <div>Физическая схема</div><div>{details.source_schema}</div>
+                      <div>Режим загрузки</div><div>{details.load_mode ?? "—"}</div>
+                    </>}
                     <div className="text-muted-foreground">Количество новых строк</div>
                     <div className="tabular-nums">{details.row_count_bucket ?? details.row_count ?? "—"}</div>
                     <div className="text-muted-foreground">Период поступления</div>

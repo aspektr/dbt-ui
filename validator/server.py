@@ -21,9 +21,14 @@ def validate_dbt_yaml(content: str) -> dict[str, object]:
     if not isinstance(document, dict) or document.get("version") != 2:
         raise ValueError("YAML должен содержать version: 2")
 
-    models = document.get("models")
-    if not isinstance(models, list) or not models:
-        raise ValueError("YAML должен содержать хотя бы одну модель")
+    models = document.get("models", [])
+    sources = document.get("sources", [])
+    if not isinstance(models, list) or not isinstance(sources, list) or not (models or sources):
+        raise ValueError("YAML должен содержать хотя бы одну модель или источник")
+
+    for source in sources:
+        if not isinstance(source, dict) or not source.get("name") or not source.get("tables"):
+            raise ValueError("Укажите имя источника и список tables")
 
     names: list[str] = []
     for model in models:

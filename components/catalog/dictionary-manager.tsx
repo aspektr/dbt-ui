@@ -29,6 +29,7 @@ export function DictionaryManager() {
   const [section, setSection] = useState<DictionaryCategory | "consumers" | "links">("steward");
   const [data, setData] = useState<DictionaryMap | null>(null);
   const [email, setEmail] = useState("");
+  const [assignment, setAssignment] = useState("");
   const [code, setCode] = useState("");
   const [label, setLabel] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -36,6 +37,25 @@ export function DictionaryManager() {
   const category = section === "consumers" || section === "links" ? null : section;
 
   const hasEmail = dictionaryHasEmail(category);
+
+  const assignmentLabel = category === "layer" ? "Форма регистрации" : "Владелец системы";
+  const assignments = category === "layer"
+    ? [{ id: "datamart", label: "Витрина данных" }, { id: "raw", label: "Сырые данные" }]
+    : data?.owner ?? [];
+  function assignmentFields(value: string) {
+    if (category === "source_system") return { owner_id: value || null };
+    if (category === "layer") return { registration_form: value === "raw" || value === "datamart" ? value : null } as const;
+    return {};
+  }
+  function assignmentSelect(value: string, change: (value: string) => void) {
+    if (category !== "source_system" && category !== "layer") return null;
+    return <label className="grid gap-1 text-sm">{assignmentLabel}
+      <select className="rounded-md border bg-background p-2" value={value} onChange={event => change(event.target.value)}>
+        <option value="">Не назначено</option>
+        {assignments.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+      </select>
+    </label>;
+  }
 
   function reload() {
     return getDictionaries(true).then(setData);
@@ -50,8 +70,9 @@ export function DictionaryManager() {
     setSaving(true);
     setError(null);
     try {
-      await addDictionaryValue({ category, code, label, ...(hasEmail ? { email } : {}) });
+      await addDictionaryValue({ category, code, label, ...assignmentFields(assignment), ...(hasEmail ? { email } : {}) });
       setEmail("");
+      setAssignment("");
       setCode("");
       setLabel("");
       await reload();
@@ -76,6 +97,7 @@ export function DictionaryManager() {
               onValueChange={(value) => {
                 setSection(value as DictionaryCategory | "consumers" | "links");
                 setEmail("");
+                setAssignment("");
                 setCode("");
                 setLabel("");
                 setError(null);
@@ -98,6 +120,7 @@ export function DictionaryManager() {
                 <div className="space-y-2"><Label htmlFor="code">Code</Label><Input id="code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="customer_domain" /></div>
                 <div className="space-y-2"><Label htmlFor="label">Название</Label><Input id="label" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Клиенты" /></div>
                 {hasEmail && <div className="space-y-2"><Label htmlFor="email">Электронная почта</Label><Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></div>}
+                {assignmentSelect(assignment, setAssignment)}
                 <Button disabled={(hasEmail && !email.trim()) || !code.trim() || !label.trim() || saving} onClick={add}><Plus />Добавить</Button>
               </CardContent>
             </Card>
@@ -108,6 +131,15 @@ export function DictionaryManager() {
                   <div key={item.id} className="grid gap-3 rounded-lg border border-border p-3 md:grid-cols-[1fr_1fr_auto] md:items-center">
                     <div><div className="font-medium">{item.label}</div><div className="text-xs text-muted-foreground">{item.code}{item.is_system ? " · системное" : ""}</div></div>
                     <Input defaultValue={item.label} onBlur={async (e) => { if (e.target.value.trim() !== item.label) { await patchDictionaryValue(item.id, { label: e.target.value }); await reload(); } }} />
+                    {assignmentSelect(item.registration_form ?? item.owner_id ?? "", async value => {
+                      try {
+                        await patchDictionaryValue(item.id, assignmentFields(value));
+                        await reload();
+                        setError(null);
+                      } catch (reason) {
+                        setError(reason instanceof Error ? reason.message : "Ошибка сохранения");
+                      }
+                    })}
                     {hasEmail && (
                       <Input type="email" required aria-label={`Электронная почта — ${item.label}`} placeholder="Электронная почта"
                         defaultValue={item.email ?? ""} onBlur={async (event) => {
