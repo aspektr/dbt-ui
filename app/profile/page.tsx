@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { FavoritesLink } from "@/components/catalog/favorites";
-import { ReviewLink } from "@/components/catalog/profile";
+import { ProfileThemeSwitch, ReviewLink } from "@/components/catalog/profile";
 import { AppHeader } from "@/components/catalog/app-header";
 import { account } from "@/lib/auth/session";
 import { profileFaq } from "@/lib/catalog/faq";
@@ -31,6 +31,7 @@ export default async function ProfilePage() {
     <AppHeader />
     <div className="mx-auto max-w-4xl space-y-6">
       <h1 className="text-2xl font-semibold">Профиль · {user.name}</h1>
+      <ProfileThemeSwitch />
       <div className="flex flex-wrap gap-4"><ReviewLink /><FavoritesLink /></div>
       {groups.size > 0 && <section className="space-y-3">
         <h2 className="text-lg font-semibold">Ожидают вашего ответа · {pending.length}</h2>

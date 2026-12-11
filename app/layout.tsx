@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { ThemeProvider } from "next-themes";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Inter } from "next/font/google";
 import { ProfileProvider } from "@/components/catalog/profile";
@@ -50,16 +51,18 @@ export default async function RootLayout({
   const basePath = process.env.ONYX_WEBAPP_BASE_PATH ?? "";
 
   return (
-    <html lang="ru" className={inter.variable}>
+    <html lang="ru" className={inter.variable} suppressHydrationWarning>
       <head>
         <meta name="onyx-webapp-base-path" content={basePath} />
       </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        <ProfileProvider user={await account()} basePath={basePath}>
-          <SystemLinksProvider>{children}</SystemLinksProvider>
-        </ProfileProvider>
+        <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} storageKey="dbt-ui-theme">
+          <ProfileProvider user={await account()} basePath={basePath}>
+            <SystemLinksProvider>{children}</SystemLinksProvider>
+          </ProfileProvider>
+        </ThemeProvider>
       </body>
     </html>
   );
