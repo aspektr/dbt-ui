@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { isLocalAdmin } from "@/lib/auth/local-admin";
+import type { DirectoryKey, DirectoryModes } from "@/lib/catalog/dictionary-modes";
+import { useProfile } from "./profile";
 import { Plus } from "lucide-react";
 import { AppHeader } from "@/components/catalog/app-header";
 import { ConsumerManager } from "@/components/catalog/consumer-manager";
@@ -17,11 +20,11 @@ import {
   DICTIONARY_LABELS,
   OWNER_TYPES, REVIEW_ROLES, isStatus, type ReviewRole,
   dictionaryHasEmail,
-  type DictionaryCategory,
 } from "@/lib/catalog/editor-types";
 import {
   addDictionaryValue,
   getDictionaries,
+  getDirectoryModes,
   patchDictionaryValue,
   type DictionaryMap,
 } from "@/lib/catalog/editor-client";
@@ -48,7 +51,10 @@ function ReviewSettings({ roles, final, change, disabled }: {
 }
 
 export function DictionaryManager() {
-  const [section, setSection] = useState<DictionaryCategory | "consumers" | "links">("steward");
+  const [section, setSection] = useState<DirectoryKey>("steward");
+  const { user } = useProfile();
+  const [modes, setModes] = useState<DirectoryModes | null>(null);
+  const readOnly = !isLocalAdmin(user) && (!modes || !!modes[section]);
   const [data, setData] = useState<DictionaryMap | null>(null);
   const [reviewSettings, setReviewSettings] = useState<StatusSettings>({});
   const [email, setEmail] = useState("");
@@ -92,8 +98,25 @@ export function DictionaryManager() {
   }
 
   useEffect(() => {
+    function refreshModes() {
+      getDirectoryModes().then(setModes).catch(reason => { setModes(null); setError(reason.message); });
+    }
+    refreshModes();
+    window.addEventListener("focus", refreshModes);
     reload().catch((reason) => setError(reason instanceof Error ? reason.message : "Ошибка загрузки"));
+    return () => window.removeEventListener("focus", refreshModes);
   }, []);
+
+  async function saveField(id: string, patch: Parameters<typeof patchDictionaryValue>[1]) {
+    try {
+      await patchDictionaryValue(id, patch);
+      await reload();
+      setError(null);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Ошибка сохранения");
+      setModes(await getDirectoryModes().catch(() => null));
+    }
+  }
 
   async function add() {
     if (!category) return;
@@ -126,7 +149,7 @@ export function DictionaryManager() {
             <Select
               value={section}
               onValueChange={(value) => {
-                setSection(value as DictionaryCategory | "consumers" | "links");
+                setSection(value as DirectoryKey);
                 setReviewSettings({});
                 setEmail("");
                 setAssignment("");
@@ -144,6 +167,8 @@ export function DictionaryManager() {
             </Select>
           </CardContent>
         </Card>
+        {modes?.[section] && <p role="status" className="text-sm font-medium">Справочник заморожен</p>}
+        <fieldset disabled={readOnly} aria-label="Значения справочника" className="min-w-0 space-y-6">
         {category ? (
           <>
             <Card>
@@ -164,7 +189,7 @@ export function DictionaryManager() {
                 {(data?.[category] ?? []).map((item) => (
                   <div key={item.id} className="grid gap-3 rounded-lg border border-border p-3 md:grid-cols-[1fr_1fr_auto] md:items-center">
                     <div><div className="font-medium">{item.label}</div><div className="text-xs text-muted-foreground">{item.code}{item.is_system ? " · системное" : ""}</div></div>
-                    <Input disabled={ownerRequired && !item.owner_id} defaultValue={item.label} onBlur={async (e) => { if (e.target.value.trim() !== item.label) { await patchDictionaryValue(item.id, { label: e.target.value }); await reload(); } }} />
+                    <Input disabled={ownerRequired && !item.owner_id} defaultValue={item.label} onBlur={async (e) => { if (e.target.value.trim() !== item.label) { await saveField(item.id, { label: e.target.value }); } }} />
                     {assignmentSelect(item.owner_type ?? item.registration_form ?? item.owner_id ?? "", async value => {
                       try {
                         await patchDictionaryValue(item.id, assignmentFields(value));
@@ -201,14 +226,15 @@ export function DictionaryManager() {
                           }
                         }} />
                     )}
-                    <div className="flex items-center gap-2"><Label htmlFor={`active-${item.id}`} className="font-normal">Активно</Label><Switch id={`active-${item.id}`} disabled={ownerRequired && !item.owner_id} checked={item.is_active} onCheckedChange={async (checked) => { await patchDictionaryValue(item.id, { is_active: checked }); await reload(); }} /></div>
+                    <div className="flex items-center gap-2"><Label htmlFor={`active-${item.id}`} className="font-normal">Активно</Label><Switch id={`active-${item.id}`} disabled={ownerRequired && !item.owner_id} checked={item.is_active} onCheckedChange={async (checked) => { await saveField(item.id, { is_active: checked }); }} /></div>
                   </div>
                 ))}
                 {(data?.[category] ?? []).length === 0 ? <p className="text-sm text-muted-foreground">Нет значений.</p> : null}
               </CardContent>
             </Card>
           </>
-        ) : section === "links" ? <SystemLinksManager /> : <ConsumerManager />}
+        ) : section === "links" ? <SystemLinksManager /> : <ConsumerManager readOnly={readOnly} />}
+        </fieldset>
       </div>
     </main>
   );

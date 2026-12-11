@@ -1,4 +1,5 @@
-import { authorize } from "@/lib/auth/session";
+import { FrozenDirectoryError } from "@/lib/catalog/dictionary-modes-repository";
+import { authorizedAccount } from "@/lib/auth/session";
 import { NextResponse } from "next/server";
 import {
   createDictionaryValue,
@@ -29,15 +30,16 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const denied = await authorize(req, "editor");
-  if (denied) return denied;
+  const user = await authorizedAccount(req, "editor");
+  if (user instanceof NextResponse) return user;
   try {
     const body = (await req.json()) as { email?: string; category: DictionaryCategory; code: string; label: string };
     if (!DICTIONARY_CATEGORIES.includes(body.category)) {
       return NextResponse.json({ error: "invalid_category" }, { status: 400 });
     }
-    return NextResponse.json(await createDictionaryValue(body), { status: 201 });
+    return NextResponse.json(await createDictionaryValue(body, user), { status: 201 });
   } catch (error) {
+    if (error instanceof FrozenDirectoryError) return NextResponse.json({ message: error.message }, { status: 403 });
     const message = error instanceof Error ? error.message : "Unknown error";
     return NextResponse.json({ error: "failed_to_create_dictionary_value", message }, { status: 400 });
   }

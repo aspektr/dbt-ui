@@ -1,3 +1,4 @@
+import type { DirectoryKey, DirectoryModes } from "./dictionary-modes";
 import { withBasePath } from "@/lib/catalog/client";
 import type {
   CatalogObjectInput,
@@ -29,6 +30,18 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     throw new Error(body?.message || body?.error || `HTTP ${response.status}`);
   }
   return body as T;
+}
+
+export function getDirectoryModes() {
+  return request<DirectoryModes>("/catalog-api/settings/dictionary-modes", { cache: "no-store" });
+}
+
+export function patchDirectoryMode(directory: DirectoryKey, frozen: boolean) {
+  return request<{ frozen: boolean }>("/catalog-api/settings/dictionary-modes", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ directory, frozen }),
+  });
 }
 
 export function getDictionaries(includeInactive = false) {

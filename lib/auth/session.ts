@@ -15,7 +15,7 @@ export const digest = (value: string) => createHash("sha256").update(value).dige
 export const appUrl = (path: string) => new URL(basePath + path, origin);
 
 export function returnPath(value: unknown) {
-  return typeof value === "string" && /^\/(?:objects\/new|objects\/[\w-]+\/edit|settings\/dictionaries|profile(?:\/(?:reviews|favorites|questions|connectors))?|objects\/[\w-]+\/faq(?:\?ask=1)?)?$/.test(value)
+  return typeof value === "string" && /^\/(?:objects\/new|objects\/[\w-]+\/edit|settings\/dictionaries|profile(?:\/(?:reviews|favorites|questions|connectors|dictionaries))?|objects\/[\w-]+\/faq(?:\?ask=1)?)?$/.test(value)
     ? value : "/";
 }
 
