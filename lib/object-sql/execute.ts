@@ -2,10 +2,9 @@ import oracle from "oracledb";
 import { decrypt, InputError } from "./connectors";
 import type { Connector, QueryResult } from "./types";
 
-const limit = 200;
 const maxBytes = 1024 * 1024;
 
-function result(columns: string[], rows: unknown[][]): QueryResult {
+function result(columns: string[], rows: unknown[][], limit: number): QueryResult {
   const data = {columns, truncated: rows.length > limit, rows: rows.slice(0, limit).map(row =>
     row.map(cell => cell == null ? null : typeof cell === "object" ? JSON.stringify(cell) : String(cell)))};
   if (Buffer.byteLength(JSON.stringify(data)) > maxBytes) throw new InputError("Результат превышает 1 МБ. Уточните запрос.");
@@ -27,7 +26,7 @@ async function json(response: Response) {
   return JSON.parse(Buffer.concat(chunks).toString("utf8"));
 }
 
-export async function execute(connector: Connector & {secret:string}, statement: string) {
+export async function execute(connector: Connector & {secret:string}, statement: string, limit: number) {
   const endpoints = (process.env.SQL_CONNECTOR_ENDPOINTS || "").split(",").map(s => s.trim().replace(/\/$/, ""));
   if (!endpoints.includes(connector.endpoint)) throw new InputError("Администратору нужно разрешить адрес в SQL_CONNECTOR_ENDPOINTS.");
   const password = decrypt(connector.secret);
@@ -40,7 +39,7 @@ export async function execute(connector: Connector & {secret:string}, statement:
       if (info.statementType !== oracle.STMT_TYPE_SELECT) throw new InputError("Ожидается SELECT.");
       const data = await connection.execute<unknown[]>(statement, [], {maxRows:limit+1, fetchTypeHandler: meta =>
         (meta.dbType === oracle.DB_TYPE_CLOB || meta.dbType === oracle.DB_TYPE_NCLOB) ? {type:oracle.STRING} : undefined});
-      return result((data.metaData || []).map(c => c.name), data.rows || []);
+      return result((data.metaData || []).map(c => c.name), data.rows || [], limit);
     } finally { await connection.close(); }
   }
 
@@ -49,9 +48,9 @@ export async function execute(connector: Connector & {secret:string}, statement:
   if (connector.kind === "clickhouse") {
     const url = new URL(connector.endpoint);
     url.search = new URLSearchParams({default_format:"JSONCompact",readonly:"1",max_execution_time:"30",
-      max_result_rows:String(limit+1),result_overflow_mode:"break",wait_end_of_query:"1"}).toString();
+      limit:String(limit+1),max_result_rows:String(limit+1),result_overflow_mode:"break",wait_end_of_query:"1"}).toString();
     const data = await json(await fetch(url, {method:"POST",headers,body:statement,redirect:"error",signal}));
-    return result(data.meta.map((c:{name:string}) => c.name), data.data);
+    return result(data.meta.map((c:{name:string}) => c.name), data.data, limit);
   }
 
   const api = (path:string, method = "GET", body?:object) => fetch(connector.endpoint + "/api/v1" + path, {
@@ -66,6 +65,6 @@ export async function execute(connector: Connector & {secret:string}, statement:
     const metadata = await json(await api(operation + "/resultsetmetadata"));
     const data = await json(await api(operation + "/rowset?maxrows=" + (limit+1)));
     return result(metadata.columns.map((c:{columnName:string}) => c.columnName),
-      data.rows.map((r:{fields:{value:unknown}[]}) => r.fields.map(f => f.value)));
+      data.rows.map((r:{fields:{value:unknown}[]}) => r.fields.map(f => f.value)), limit);
   } finally { await (await api(path, "DELETE")).body?.cancel(); }
 }

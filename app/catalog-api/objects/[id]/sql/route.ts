@@ -1,3 +1,4 @@
+import { sqlRowLimit } from "@/lib/object-sql/settings";
 import { NextResponse } from "next/server";
 import { authorizedAccount } from "@/lib/auth/session";
 import { sql } from "@/lib/db";
@@ -23,6 +24,10 @@ export async function POST(request: Request, context: {params:Promise<{id:string
       const [query] = await sql`SELECT q.id,coalesce(q.connector::text, '') AS connector,q.statement,q.comment,q.name,q.result FROM object_queries q
         WHERE q.object_id=${id} AND q.id=${body.id} AND ${owned}`;
       if (!query) throw new InputError("Запрос не найден.");
+      const limit = await sqlRowLimit();
+      if (query.result && query.result.rows.length > limit) {
+        query.result = {...query.result, rows:query.result.rows.slice(0, limit), truncated:true};
+      }
       return Response.json(query);
     }
     if (body.action === "delete") {
@@ -33,15 +38,19 @@ export async function POST(request: Request, context: {params:Promise<{id:string
     const [connector] = await sql<(Connector & {secret:string})[]>`SELECT c.* FROM sql_connectors c WHERE c.id=${body.connector} AND c.issuer=${user.issuer} AND c.subject=${user.subject}`;
     if (!connector) throw new InputError("Коннектор не найден.");
     const statement = field(body.statement,64000);
-    if (body.action === "run") return Response.json(await execute(connector, statement.trim().replace(/;$/, "")));
+    const limit = await sqlRowLimit();
+    if (body.action === "run") return Response.json(await execute(connector, statement.trim().replace(/;$/, ""), limit));
     if (body.action !== "save") throw new InputError("Неизвестное действие.");
     const name = field(body.name,120).trim();
     const comment = field(body.comment,8000,true);
     const snapshot: QueryResult | null = body.result;
     if (snapshot !== null && (!Array.isArray(snapshot?.columns) || !snapshot.columns.every(c => typeof c === "string")
-      || !Array.isArray(snapshot.rows) || snapshot.rows.length > 200 || typeof snapshot.truncated !== "boolean"
+      || !Array.isArray(snapshot.rows) || typeof snapshot.truncated !== "boolean"
       || !snapshot.rows.every(row => Array.isArray(row) && row.length === snapshot.columns.length && row.every(v => v === null || typeof v === "string"))
       || Buffer.byteLength(JSON.stringify(snapshot)) > 1048576)) throw new InputError("Некорректный результат.");
+    if (snapshot && snapshot.rows.length > limit) {
+      throw new InputError(`Текущий лимит — ${limit} строк. Выполните запрос повторно перед сохранением.`);
+    }
     const stored = snapshot === null ? null : sql.json(snapshot);
     const queryId = body.id || crypto.randomUUID();
     if (body.id) {

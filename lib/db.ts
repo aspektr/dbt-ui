@@ -407,6 +407,14 @@ async function migrateDatabase() {
         ADD FOREIGN KEY (connector) REFERENCES sql_connectors(id) ON DELETE SET NULL`;
       await tx`INSERT INTO catalog_migrations (name) VALUES ('object_query_owners_v1')`;
     }
+    if (!applied.has("sql_row_limit_v1")) {
+      await tx`CREATE TABLE sql_settings (
+        singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+        row_limit integer NOT NULL DEFAULT 100 CHECK (row_limit > 0)
+      )`;
+      await tx`INSERT INTO sql_settings DEFAULT VALUES`;
+      await tx`INSERT INTO catalog_migrations (name) VALUES ('sql_row_limit_v1')`;
+    }
     if (!applied.has("object_favorites_v1")) {
       await tx`CREATE TABLE object_favorites (
         issuer text NOT NULL, subject text NOT NULL,
