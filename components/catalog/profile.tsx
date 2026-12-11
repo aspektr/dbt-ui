@@ -5,9 +5,10 @@ import { FavoritesProvider, useFavorites } from "./favorites";
 import { isLocalAdmin } from "@/lib/auth/local-admin";
 import { useReviewRefresh } from "@/hooks/use-review-refresh";
 import { CircleUserRound, ClipboardCheck } from "lucide-react";
+import { useTheme } from "next-themes";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuCheckboxItem, DropdownMenuLabel } from "@/components/ui/dropdown-menu";
 import type { Account } from "@/lib/auth/session";
 
 export const ProfileContext = createContext<{ user: Account | null; basePath: string; reviewCount: number | null }>({ user: null, basePath: "", reviewCount: null });
@@ -38,7 +39,26 @@ export function ReviewLink() {
   return <Link href="/profile/reviews">Объекты на ревью · {reviewCount ?? "…"}</Link>;
 }
 
+export function ProfileThemeSwitch() {
+  const { theme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
+  return <label className="inline-flex items-center gap-3">
+    <input
+      type="checkbox"
+      role="switch"
+      className="size-4 accent-primary"
+      disabled={!mounted}
+      checked={mounted && theme === "dark"}
+      onChange={event => setTheme(event.target.checked ? "dark" : "light")}
+    />
+    Тёмная тема
+  </label>;
+}
+
 export function ProfileMenu() {
+  const { theme, setTheme } = useTheme();
   const { user, basePath, reviewCount } = useProfile();
   const favorites = useFavorites();
   const [pending, setPending] = useState(0);
@@ -80,6 +100,9 @@ export function ProfileMenu() {
         {pending > 0 && <DropdownMenuItem asChild><Link href="/profile">Ожидают вашего ответа · {pending}</Link></DropdownMenuItem>}
         <form method="post" action={basePath + "/auth/logout"}><button className="w-full rounded px-2 py-1 text-left text-sm hover:bg-muted" type="submit">Выйти</button></form>
       </> : <DropdownMenuItem asChild><Link href="/login">Войти</Link></DropdownMenuItem>}
+      <DropdownMenuCheckboxItem checked={theme === "dark"} onCheckedChange={checked => setTheme(checked ? "dark" : "light")}>
+        Тёмная тема
+      </DropdownMenuCheckboxItem>
     </DropdownMenuContent>
   </DropdownMenu>;
 }
