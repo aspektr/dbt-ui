@@ -108,7 +108,7 @@ export function ProfileMenu() {
         <DropdownMenuItem asChild><Link href="/profile/reviews">Объекты на ревью · {reviewCount ?? "…"}</Link></DropdownMenuItem>
         <DropdownMenuItem asChild><Link href="/profile/favorites">Избранное · {favorites?.items?.length ?? "…"}</Link></DropdownMenuItem>
         <DropdownMenuItem asChild><Link href="/profile/questions">Мои вопросы по данным</Link></DropdownMenuItem>
-        {user.editor && <DropdownMenuItem asChild><Link href="/profile/connectors">Connectors</Link></DropdownMenuItem>}
+        {user.editor && <DropdownMenuItem asChild><Link href="/profile/connectors">БД коннекторы</Link></DropdownMenuItem>}
         {pending > 0 && <DropdownMenuItem asChild><Link href="/profile/questions#pending">Ожидают вашего ответа · {pending}</Link></DropdownMenuItem>}
       </> : <DropdownMenuItem asChild><Link href="/login">Войти</Link></DropdownMenuItem>}
       <ProfileThemeSwitch inMenu />

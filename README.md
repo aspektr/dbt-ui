@@ -328,7 +328,7 @@ docker compose exec -T db psql -v ON_ERROR_STOP=1 -U dbt_ui -d dbt_ui < scripts/
 
 ### SQL в карточке объекта
 
-В профиле редактора раздел **Connectors** хранит личные подключения. Для Oracle укажите
+В профиле редактора раздел **БД коннекторы** хранит личные подключения. Для Oracle укажите
 `host:port/service`, для ClickHouse — адрес HTTP-интерфейса, для Spark — базовый URL
 Apache Kyuubi с включённым REST API v1 и Basic Authentication. Используйте учётные
 записи с правами чтения. В карточке объекта откройте **SQL → + SQL**, выберите

@@ -398,6 +398,15 @@ async function migrateDatabase() {
       await tx`CREATE INDEX ON object_queries (object_id, updated_at DESC)`;
       await tx`INSERT INTO catalog_migrations (name) VALUES ('object_sql_v1')`;
     }
+    if (!applied.has("object_query_owners_v1")) {
+      await tx`ALTER TABLE object_queries ADD COLUMN issuer text, ADD COLUMN subject text`;
+      await tx`UPDATE object_queries q SET issuer=c.issuer, subject=c.subject
+        FROM sql_connectors c WHERE c.id=q.connector`;
+      await tx`ALTER TABLE object_queries ALTER COLUMN issuer SET NOT NULL, ALTER COLUMN subject SET NOT NULL,
+        ALTER COLUMN connector DROP NOT NULL, DROP CONSTRAINT object_queries_connector_fkey,
+        ADD FOREIGN KEY (connector) REFERENCES sql_connectors(id) ON DELETE SET NULL`;
+      await tx`INSERT INTO catalog_migrations (name) VALUES ('object_query_owners_v1')`;
+    }
     if (!applied.has("object_favorites_v1")) {
       await tx`CREATE TABLE object_favorites (
         issuer text NOT NULL, subject text NOT NULL,
