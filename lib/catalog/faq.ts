@@ -1,3 +1,4 @@
+import { assignments, canManageObjectContent, responsible } from "./object-access";
 import { randomUUID } from "node:crypto";
 import type { Account } from "@/lib/auth/session";
 import { ensureDatabase, sql } from "@/lib/db";
@@ -7,22 +8,11 @@ export class FaqError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
 }
 
-// Use the same effective owner as the catalog card, including inherited system owners.
-const assignments = sql`
-  LEFT JOIN dictionary_values source ON source.id = o.source_system_id
-  LEFT JOIN dictionary_values owner ON owner.id = CASE WHEN o.source_system_id IS NULL
-    THEN o.owner_id ELSE source.owner_id END AND owner.category = 'owner'
-  LEFT JOIN dictionary_values steward ON steward.id = o.steward_id AND steward.category = 'steward'`;
-
-function responsible(user: Account | null) {
-  return sql`COALESCE(lower(${user?.verifiedEmail || null}::text)
-    IN (lower(trim(owner.email)), lower(trim(steward.email))), false)`;
-}
-
 export async function readFaq(objectId: string, user: Account | null): Promise<ObjectFaq> {
   await ensureDatabase();
   return sql.begin("isolation level repeatable read read only", async tx => {
-    const [object] = await tx`SELECT ${responsible(user)} AS allowed FROM catalog_objects o
+    const [object] = await tx`SELECT ${responsible(user)} AS allowed,
+      ${canManageObjectContent(user)} AS manage FROM catalog_objects o
       ${assignments} WHERE o.id = ${objectId} AND o.deleted_at IS NULL`;
     if (!object) throw new FaqError(404, "Объект не найден");
     const threads = await tx<FaqThread[]>`SELECT t.id, title, question, t.author_name, answered,
@@ -30,7 +20,7 @@ export async function readFaq(objectId: string, user: Account | null): Promise<O
       COALESCE((SELECT json_agg(json_build_object('id', m.id::text, 'kind', kind, 'author_name', m.author_name,
         'body', body) ORDER BY m.id) FROM faq_messages m WHERE thread_id = t.id), '[]') AS messages
       FROM faq_threads t WHERE object_id = ${objectId} ORDER BY created_at DESC, t.id`;
-    return { canModerate: Boolean(object.allowed), threads: [...threads] };
+    return { canModerate: Boolean(object.allowed), canManageThreads: Boolean(object.manage), threads: [...threads] };
   });
 }
 
@@ -47,7 +37,8 @@ export async function changeFaq(objectId: string, threadId: string | undefined, 
   action: FaqAction, input: Record<string, unknown>) {
   await ensureDatabase();
   return sql.begin(async tx => {
-    const [object] = await tx`SELECT ${responsible(user)} AS allowed FROM catalog_objects o
+    const [object] = await tx`SELECT ${responsible(user)} AS allowed,
+      ${canManageObjectContent(user)} AS manage FROM catalog_objects o
       ${assignments} WHERE o.id = ${objectId} AND o.deleted_at IS NULL FOR SHARE OF o`;
     if (!object) throw new FaqError(404, "Объект не найден");
     if (action === "create") {
@@ -61,7 +52,8 @@ export async function changeFaq(objectId: string, threadId: string | undefined, 
       WHERE id = ${threadId!} AND object_id = ${objectId} FOR UPDATE`;
     if (!thread) throw new FaqError(404, "Тема не найдена");
     const mine = thread.author_issuer === user.issuer && thread.author_subject === user.subject;
-    if (!(action === "clarification" ? mine : object.allowed)) throw new FaqError(403, "Доступ запрещён");
+    const allowed = { clarification: mine, answer: object.allowed, rename: object.manage, delete: object.manage };
+    if (!allowed[action]) throw new FaqError(403, "Доступ запрещён");
     if (action === "delete") {
       await tx`DELETE FROM faq_threads WHERE id = ${threadId!}`;
     } else if (action === "rename") {

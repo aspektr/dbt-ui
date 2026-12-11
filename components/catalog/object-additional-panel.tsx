@@ -10,9 +10,10 @@ import { getObjectAdditional, saveObjectAdditional } from "@/lib/catalog/editor-
 
 export function ObjectAdditionalPanel({ objectId, onSaved }: {
   objectId: string;
-  onSaved: (changes: { updated_at: string; updated_by: string }) => void;
+  onSaved?: (changes: { updated_at: string; updated_by: string }) => void;
 }) {
   const [saved, setSaved] = useState<string | null>(null);
+  const [canEdit, setCanEdit] = useState(false);
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -20,8 +21,11 @@ export function ObjectAdditionalPanel({ objectId, onSaved }: {
 
   useEffect(() => {
     let active = true;
-    getObjectAdditional(objectId).then(({ markdown }) => {
-      if (active) setSaved(markdown);
+    getObjectAdditional(objectId).then(({ markdown, canEdit }) => {
+      if (active) {
+        setSaved(markdown);
+        setCanEdit(canEdit);
+      }
     }).catch(() => {
       if (active) setError("Не удалось загрузить дополнительную информацию.");
     });
@@ -36,7 +40,7 @@ export function ObjectAdditionalPanel({ objectId, onSaved }: {
       const { markdown, updated_at, updated_by } = await saveObjectAdditional(objectId, draft);
       setSaved(markdown);
       setDraft(null);
-      onSaved({ updated_at, updated_by });
+      onSaved?.({ updated_at, updated_by });
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Не удалось сохранить текст.");
     } finally {
@@ -67,7 +71,7 @@ export function ObjectAdditionalPanel({ objectId, onSaved }: {
               <Markdown remarkPlugins={[remarkGfm]} skipHtml>{saved}</Markdown>
             </div>
           ) : <p className="text-muted-foreground">Дополнительная информация пока не заполнена</p>}
-          <Button variant="outline" onClick={() => setDraft(saved)}>{saved.trim() ? "Редактировать" : "Добавить"}</Button>
+          {canEdit && <Button variant="outline" onClick={() => setDraft(saved)}>{saved.trim() ? "Редактировать" : "Добавить"}</Button>}
         </>
       )}
     </section>

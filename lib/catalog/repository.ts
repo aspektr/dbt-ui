@@ -1,3 +1,4 @@
+import { assignments, canManageObjectContent } from "./object-access";
 import { randomUUID } from "node:crypto";
 import { dictionaryHasEmail } from "@/lib/catalog/editor-types";
 import type postgres from "postgres";
@@ -689,18 +690,24 @@ export async function findCatalogObject(name: string) {
   return (await listCatalogObjects()).find((object) => object.name === name) ?? null;
 }
 
-export async function getObjectAdditional(id: string) {
+export async function getObjectAdditional(id: string, user: Account | null) {
   await ensureDatabase();
-  const [result] = await sql`SELECT additional_markdown AS markdown FROM catalog_objects
-    WHERE id = ${id} AND deleted_at IS NULL`;
+  const [result] = await sql`SELECT o.additional_markdown AS markdown, ${canManageObjectContent(user)} AS "canEdit"
+    FROM catalog_objects o ${assignments} WHERE o.id = ${id} AND o.deleted_at IS NULL`;
   return result;
 }
 
-export async function saveObjectAdditional(id: string, markdown: string, actor: AuditActor) {
+export async function saveObjectAdditional(id: string, markdown: string, actor: Account) {
   await ensureDatabase();
-  const [result] = await sql`UPDATE catalog_objects SET additional_markdown = ${markdown},
-    updated_by = ${actorSnapshot(actor)}, updated_at = now(), version = version + 1
-    WHERE id = ${id} AND deleted_at IS NULL
-    RETURNING additional_markdown AS markdown, updated_at, updated_by->>'name' AS updated_by`;
-  return result;
+  return sql.begin(async tx => {
+    const [object] = await tx`SELECT ${canManageObjectContent(actor)} AS allowed
+      FROM catalog_objects o ${assignments} WHERE o.id = ${id} AND o.deleted_at IS NULL FOR UPDATE OF o`;
+    if (!object) return { status: 404, body: { message: "Объект не найден" } };
+    if (!object.allowed) return { status: 403, body: { message: "Доступ запрещён" } };
+
+    const [result] = await tx`UPDATE catalog_objects SET additional_markdown = ${markdown},
+      updated_by = ${actorSnapshot(actor)}, updated_at = now(), version = version + 1
+      WHERE id = ${id} RETURNING additional_markdown AS markdown, updated_at, updated_by->>'name' AS updated_by`;
+    return { status: 200, body: result };
+  });
 }

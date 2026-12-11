@@ -1,7 +1,7 @@
 """Exercise the FAQ API with two test objects and preconfigured test sessions.
 
 Set CATALOG_TEST_URL, FAQ_OBJECT, FAQ_OTHER_OBJECT and FAQ_{AUTHOR,OWNER,STEWARD,
-OTHER,EDITOR}_SESSION. OTHER moderates only the other object. EDITOR has no
+OTHER,EDITOR,ADMIN}_SESSION. OTHER moderates only the other object. EDITOR has no
 assignment. AUTHOR, OWNER and STEWARD are distinct users.
 """
 import json
@@ -43,6 +43,18 @@ def main():
     call(obj, None, "POST", question, 401)
     call(profile, expected=401)
     call(obj, "AUTHOR", "POST", question, 403, "https://other.example")
+    admin_topic = call(obj, "AUTHOR", "POST", question, 201)["id"]
+    admin_path = obj + "/" + admin_topic
+    try:
+        rights = call(obj, "ADMIN")
+        assert rights["canManageThreads"] and not rights["canModerate"]
+        assert not contains("ADMIN", "pending", admin_topic)
+        call(admin_path, "ADMIN", "PATCH", {"title": "Название от администратора"})
+        call(admin_path, "ADMIN", "POST", {"kind": "answer", "body": "Ответ"}, 403)
+        call(admin_path, "ADMIN", "DELETE")
+    finally:
+        if any(t["id"] == admin_topic for t in call(obj)["threads"]):
+            call(admin_path, "OWNER", "DELETE")
     thread = call(obj, "AUTHOR", "POST", question, 201)["id"]
     path = obj + "/" + thread
     deleted = False

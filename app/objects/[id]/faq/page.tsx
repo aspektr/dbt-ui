@@ -12,9 +12,11 @@ export default async function ObjectFaqPage({ params, searchParams }: {
   const { thread, ask } = await searchParams;
   const object = await getCatalogObject(id);
   if (!object) notFound();
-  return <main className="mx-auto max-w-4xl space-y-5 p-4">
+  return <main className="mx-auto max-w-7xl space-y-6 p-4 md:p-6">
     <AppHeader />
-    <h1 className="text-2xl font-semibold">{object.name}</h1>
-    <ObjectDetails key={id + (thread ?? "") + (ask ?? "")} details={recordToDetails(object)} initialFaq thread={thread} ask={ask === "1"} />
+    <div className="mx-auto max-w-4xl space-y-5">
+      <h1 className="text-2xl font-semibold">{object.name}</h1>
+      <ObjectDetails key={id + (thread ?? "") + (ask ?? "")} details={recordToDetails(object)} initialFaq thread={thread} ask={ask === "1"} />
+    </div>
   </main>;
 }

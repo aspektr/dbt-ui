@@ -8,6 +8,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import type { TableDetails } from "@/lib/catalog/types";
 import { YamlPreviewDialog } from "./yaml-preview-dialog";
 import { ObjectAuditText } from "./object-audit-text";
+import { ObjectAdditionalPanel } from "./object-additional-panel";
 import { ObjectFaqPanel } from "./object-faq-panel";
 
 function formatDate(iso: string | null) {
@@ -43,6 +44,7 @@ export function ObjectDetails({ details, initialFaq = false, thread, ask = false
     {details.object_id && <TabsList aria-label="Карточка объекта">
       <TabsTrigger value="details">Описание</TabsTrigger>
       <TabsTrigger value="faq">FAQ</TabsTrigger>
+      <TabsTrigger value="additional">Дополнительно</TabsTrigger>
     </TabsList>}
     <TabsContent value="details" className="space-y-4">
       <div className="space-y-2">
@@ -209,6 +211,9 @@ export function ObjectDetails({ details, initialFaq = false, thread, ask = false
         </div>
       </div>
     </TabsContent>
+    {details.object_id && <TabsContent value="additional">
+      <ObjectAdditionalPanel key={details.object_id} objectId={details.object_id} />
+    </TabsContent>}
     {details.object_id && <TabsContent value="faq">
       <ObjectFaqPanel objectId={details.object_id} initialThread={thread} initialAsk={ask} />
     </TabsContent>}

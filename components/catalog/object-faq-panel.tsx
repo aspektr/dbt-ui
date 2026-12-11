@@ -109,7 +109,7 @@ export function ObjectFaqPanel({ objectId, initialThread, initialAsk }: {
               {t.mine && <Button disabled={busy} name="kind" value="clarification">Добавить уточнение</Button>}
             </div>
           </form>}
-          {faq.canModerate && (renaming ? <form className="grid gap-2" onSubmit={e => submit(e, "PATCH", t.id)}>
+          {faq.canManageThreads && (renaming ? <form className="grid gap-2" onSubmit={e => submit(e, "PATCH", t.id)}>
             <label>Название темы<Input name="title" defaultValue={t.title} required maxLength={200} /></label>
             <div className="flex gap-2"><Button disabled={busy}>Сохранить название</Button>
               <Button type="button" variant="outline" onClick={() => setRenaming(false)}>Отмена</Button></div>

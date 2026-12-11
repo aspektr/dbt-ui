@@ -15,7 +15,7 @@ export type FaqThread = {
   messages: FaqMessage[];
 };
 
-export type ObjectFaq = { canModerate: boolean; threads: FaqThread[] };
+export type ObjectFaq = { canModerate: boolean; canManageThreads: boolean; threads: FaqThread[] };
 export type ProfileQuestion = {
   id: string;
   title: string;
