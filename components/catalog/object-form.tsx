@@ -95,7 +95,7 @@ function DictionaryChecks({
   );
 }
 
-export function ObjectForm({ objectId }: { objectId?: string }) {
+export function ObjectForm({ objectId, reviewVersion }: { objectId?: string; reviewVersion?: number }) {
   const router = useRouter();
   const [importDirty, setImportDirty] = useState(false);
   const [audit, setAudit] = useState<ObjectAudit | null>(null);
@@ -225,8 +225,9 @@ export function ObjectForm({ objectId }: { objectId?: string }) {
     setSaving(true);
     setError(null);
     try {
-      const saved = await saveCatalogObject(form, objectId);
-      router.push(`/?saved=${encodeURIComponent(saved.id)}`);
+      const saved = await saveCatalogObject(form, objectId, reviewVersion);
+      window.dispatchEvent(new Event("reviews-changed"));
+      router.push(reviewVersion !== undefined ? "/profile/reviews" : `/?saved=${encodeURIComponent(saved.id)}`);
       router.refresh();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Не удалось сохранить объект");

@@ -343,6 +343,12 @@ async function migrateDatabase() {
       await tx`ALTER TABLE catalog_objects ADD COLUMN criticality_id text REFERENCES dictionary_values(id)`;
       await tx`INSERT INTO catalog_migrations (name) VALUES ('object_criticality_v1')`;
     }
+    if (!applied.has("status_review_roles_v1")) {
+      await tx`ALTER TABLE dictionary_values ADD COLUMN review_roles text[] NOT NULL DEFAULT '{}'
+        CHECK (review_roles <@ ARRAY['owner','steward'] AND
+          (category IN ('status','raw_status') OR cardinality(review_roles) = 0))`;
+      await tx`INSERT INTO catalog_migrations (name) VALUES ('status_review_roles_v1')`;
+    }
     if (!applied.has("object_additional_markdown_v1")) {
       await tx`ALTER TABLE catalog_objects ADD COLUMN additional_markdown text NOT NULL DEFAULT ''`;
       await tx`INSERT INTO catalog_migrations (name) VALUES ('object_additional_markdown_v1')`;

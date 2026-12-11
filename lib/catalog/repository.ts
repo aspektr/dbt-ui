@@ -1,6 +1,7 @@
+import { checkReview } from "./reviews";
 import { assignments, canManageObjectContent } from "./object-access";
 import { randomUUID } from "node:crypto";
-import { dictionaryHasEmail } from "@/lib/catalog/editor-types";
+import { dictionaryHasEmail, isStatus, REVIEW_ROLES } from "@/lib/catalog/editor-types";
 import type postgres from "postgres";
 import { ensureDatabase, sql } from "@/lib/db";
 import type {
@@ -33,6 +34,7 @@ function asDictionary(row: Row): DictionaryValue {
     category: String(row.category) as DictionaryCategory,
     code: String(row.code),
     label: String(row.label),
+    ...(isStatus(row.category) ? { review_roles: row.review_roles as DictionaryValue["review_roles"] } : {}),
     ...(dictionaryHasEmail(row.category) ? { email: row.email ? String(row.email) : null } : {}),
     ...(row.category === "layer" ? { registration_form: row.registration_form as DictionaryValue["registration_form"] } : {}),
     ...(row.category === "owner" ? { owner_type: row.owner_type as OwnerType } : {}),
@@ -51,6 +53,15 @@ export async function listDictionaryValues(includeInactive = false) {
   return rows.map((row) => asDictionary(row as Row));
 }
 
+function reviewRoles(category: unknown, roles: DictionaryValue["review_roles"]) {
+  if (roles === undefined) return [];
+  if (!isStatus(category) || !Array.isArray(roles) ||
+    roles.some(role => typeof role !== "string" || !Object.hasOwn(REVIEW_ROLES, role))) {
+    throw new Error("Недопустимые роли ревью");
+  }
+  return [...new Set(roles)];
+}
+
 function validateContactEmail(value: unknown) {
   const email = typeof value === "string" ? value.trim() : "";
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -66,6 +77,7 @@ export async function createDictionaryValue(input: {
   email?: string | null;
   owner_type?: OwnerType;
   registration_form?: DictionaryValue["registration_form"];
+  review_roles?: DictionaryValue["review_roles"];
   owner_id?: string | null;
 }) {
   await ensureDatabase();
@@ -83,10 +95,10 @@ export async function createDictionaryValue(input: {
     }
     const ownerType = input.owner_type ?? (input.category === "owner" ? "object" : null);
     const [row] = await tx`
-      INSERT INTO dictionary_values (id, category, code, label, email, registration_form, owner_id, owner_type, sort_order)
+      INSERT INTO dictionary_values (id, category, code, label, email, registration_form, owner_id, owner_type, review_roles, sort_order)
       VALUES (
         ${randomUUID()}, ${input.category}, ${code}, ${label}, ${email}, ${input.registration_form ?? null},
-        ${input.owner_id ?? null}, ${ownerType},
+        ${input.owner_id ?? null}, ${ownerType}, ${tx.array(reviewRoles(input.category, input.review_roles))}::text[],
         COALESCE((SELECT max(sort_order) + 10 FROM dictionary_values WHERE category = ${input.category}), 10)
       )
       RETURNING *
@@ -133,6 +145,7 @@ export async function updateDictionaryValue(
     const [row] = await tx`
       UPDATE dictionary_values
       SET registration_form = ${input.registration_form === undefined ? existing.registration_form : input.registration_form},
+          review_roles = ${input.review_roles === undefined ? tx`review_roles` : tx`${tx.array(reviewRoles(existing.category, input.review_roles))}::text[]`},
           owner_id = ${ownerId},
           owner_type = ${input.owner_type ?? existing.owner_type},
           email = COALESCE(${email}, email), label = ${label}, is_active = ${active}, sort_order = ${order}, updated_at = now()
@@ -475,7 +488,7 @@ export async function createCatalogObject(rawInput: CatalogObjectInput, actor: A
   return getCatalogObject(id);
 }
 
-export async function updateCatalogObject(id: string, rawInput: CatalogObjectInput, actor: AuditActor) {
+export async function updateCatalogObject(id: string, rawInput: CatalogObjectInput, actor: Account, reviewVersion?: number) {
   await ensureDatabase();
   const input = normalizeInput(rawInput);
   await sql.begin(async (tx) => {
@@ -484,6 +497,7 @@ export async function updateCatalogObject(id: string, rawInput: CatalogObjectInp
       WHERE id = ${id} AND deleted_at IS NULL FOR UPDATE
     `;
     if (!existing) throw new Error("not_found");
+    if (reviewVersion !== undefined) await checkReview(tx, id, actor, reviewVersion);
     await prepareRegistration(tx, input, existing);
     await validateRowCountPeriod(tx, input.row_count_period_id, existing.row_count_period_id);
     await validateDictionarySelection(tx, "tech_user", input.tech_user_id, existing.tech_user_id);
