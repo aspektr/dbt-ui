@@ -35,7 +35,7 @@ export function ReviewStatusForm({ review, options, description, returnTo }: {
   }
   return <section className="mx-auto max-w-3xl space-y-4 p-6">
     <Link href={returnTo} className="underline">Объекты на ревью</Link>
-    <div className="flex items-center gap-2"><h1 className="text-2xl font-semibold">{review.name}</h1>
+    <div className="flex items-start justify-between gap-2"><h1 className="min-w-0 break-words text-2xl font-semibold">{review.name}</h1>
       <FavoriteButton id={review.id} name={review.name} /></div><p>{description}</p>
     <p>Текущий статус · {review.status}</p>
     <label className="grid gap-1">Новый статус

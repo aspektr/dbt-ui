@@ -31,8 +31,8 @@ export function TableCard({
 
   return (
     <Card className="relative shadow-none hover:bg-accent/40 transition-colors">
-      <CardHeader className="p-4 pb-0">
-        <div className="flex flex-wrap items-start justify-between gap-2">
+      <CardHeader className="flex items-start gap-2 px-4">
+        <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
             <div className="font-medium truncate">
               <button type="button" onClick={onOpen} className="text-left after:absolute after:inset-0 after:rounded-xl">
@@ -62,9 +62,9 @@ export function TableCard({
               {piiWarn ? `PII: ${item.pii_classification}` : "PII: нет"}
             </Badge>
             <Badge variant="secondary">Конфиденциальные данные: {item.contains_confidential_data ? "да" : "нет"}</Badge>
-            {item.object_id && <FavoriteButton id={item.object_id} name={item.name} />}
           </div>
         </div>
+        {item.object_id && <FavoriteButton id={item.object_id} name={item.name} />}
       </CardHeader>
       <CardContent className="p-4 pt-3">
         <div className="flex flex-wrap gap-1">

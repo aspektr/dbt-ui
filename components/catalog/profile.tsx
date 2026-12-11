@@ -4,11 +4,12 @@ import { createContext, useContext, useCallback, useRef, useEffect, useState } f
 import { FavoritesProvider, useFavorites } from "./favorites";
 import { isLocalAdmin } from "@/lib/auth/local-admin";
 import { useReviewRefresh } from "@/hooks/use-review-refresh";
-import { CircleUserRound, ClipboardCheck } from "lucide-react";
+import { CircleUserRound, ClipboardCheck, Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
+import { DropdownMenu as MenuPrimitive } from "radix-ui";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuCheckboxItem, DropdownMenuLabel } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel } from "@/components/ui/dropdown-menu";
 import type { Account } from "@/lib/auth/session";
 
 export const ProfileContext = createContext<{ user: Account | null; basePath: string; reviewCount: number | null }>({ user: null, basePath: "", reviewCount: null });
@@ -39,26 +40,36 @@ export function ReviewLink() {
   return <Link href="/profile/reviews">Объекты на ревью · {reviewCount ?? "…"}</Link>;
 }
 
-export function ProfileThemeSwitch() {
+export function ProfileThemeSwitch({ inMenu = false }: { inMenu?: boolean }) {
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+  const dark = mounted && theme === "dark";
+  const toggle = () => setTheme(dark ? "light" : "dark");
+  const className = "inline-flex items-center justify-center gap-2 rounded-md px-2 py-1.5 focus-visible:ring-2 focus-visible:ring-ring outline-none";
+  const icons = <>
+    <Sun aria-hidden="true" className="size-4 text-primary dark:text-muted-foreground" />
+    <span aria-hidden="true" className="flex h-5 w-9 items-center rounded-full bg-muted-foreground p-0.5 dark:bg-primary">
+      <span className="size-4 rounded-full bg-background transition-transform motion-reduce:transition-none dark:translate-x-4" />
+    </span>
+    <Moon aria-hidden="true" className="size-4 text-muted-foreground dark:text-primary" />
+  </>;
 
-  return <label className="inline-flex items-center gap-3">
-    <input
-      type="checkbox"
-      role="switch"
-      className="size-4 accent-primary"
-      disabled={!mounted}
-      checked={mounted && theme === "dark"}
-      onChange={event => setTheme(event.target.checked ? "dark" : "light")}
-    />
-    Тёмная тема
-  </label>;
+  return inMenu ? (
+    <MenuPrimitive.CheckboxItem aria-label="Тёмная тема" checked={dark} disabled={!mounted}
+      onSelect={event => event.preventDefault()} onCheckedChange={toggle}
+      className={className + " w-full cursor-pointer focus:bg-accent"}>
+      {icons}
+    </MenuPrimitive.CheckboxItem>
+  ) : (
+    <button type="button" role="switch" aria-label="Тёмная тема" aria-checked={dark}
+      disabled={!mounted} onClick={toggle} className={className}>
+      {icons}
+    </button>
+  );
 }
 
 export function ProfileMenu() {
-  const { theme, setTheme } = useTheme();
   const { user, basePath, reviewCount } = useProfile();
   const favorites = useFavorites();
   const [pending, setPending] = useState(0);
@@ -98,11 +109,13 @@ export function ProfileMenu() {
         <DropdownMenuItem asChild><Link href="/profile/favorites">Избранное · {favorites?.items?.length ?? "…"}</Link></DropdownMenuItem>
         <DropdownMenuItem asChild><Link href="/profile">Мои вопросы по данным</Link></DropdownMenuItem>
         {pending > 0 && <DropdownMenuItem asChild><Link href="/profile">Ожидают вашего ответа · {pending}</Link></DropdownMenuItem>}
-        <form method="post" action={basePath + "/auth/logout"}><button className="w-full rounded px-2 py-1 text-left text-sm hover:bg-muted" type="submit">Выйти</button></form>
       </> : <DropdownMenuItem asChild><Link href="/login">Войти</Link></DropdownMenuItem>}
-      <DropdownMenuCheckboxItem checked={theme === "dark"} onCheckedChange={checked => setTheme(checked ? "dark" : "light")}>
-        Тёмная тема
-      </DropdownMenuCheckboxItem>
+      <ProfileThemeSwitch inMenu />
+      {user && <form method="post" action={basePath + "/auth/logout"}>
+        <DropdownMenuItem asChild onSelect={event => event.preventDefault()}>
+          <button className="w-full" type="submit">Выйти</button>
+        </DropdownMenuItem>
+      </form>}
     </DropdownMenuContent>
   </DropdownMenu>;
 }
