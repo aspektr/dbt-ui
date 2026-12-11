@@ -688,3 +688,19 @@ export async function getCatalogObject(id: string) {
 export async function findCatalogObject(name: string) {
   return (await listCatalogObjects()).find((object) => object.name === name) ?? null;
 }
+
+export async function getObjectAdditional(id: string) {
+  await ensureDatabase();
+  const [result] = await sql`SELECT additional_markdown AS markdown FROM catalog_objects
+    WHERE id = ${id} AND deleted_at IS NULL`;
+  return result;
+}
+
+export async function saveObjectAdditional(id: string, markdown: string, actor: AuditActor) {
+  await ensureDatabase();
+  const [result] = await sql`UPDATE catalog_objects SET additional_markdown = ${markdown},
+    updated_by = ${actorSnapshot(actor)}, updated_at = now(), version = version + 1
+    WHERE id = ${id} AND deleted_at IS NULL
+    RETURNING additional_markdown AS markdown, updated_at, updated_by->>'name' AS updated_by`;
+  return result;
+}

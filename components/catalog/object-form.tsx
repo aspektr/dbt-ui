@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { Plus, Save, Trash2 } from "lucide-react";
 import { EMPTY, EMPTY_COLUMN } from "@/lib/catalog/object-defaults";
 import { YamlImport } from "./yaml-import";
+import { ObjectAdditionalPanel } from "./object-additional-panel";
 import { ObjectFaqPanel } from "./object-faq-panel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AppHeader } from "@/components/catalog/app-header";
@@ -440,12 +441,17 @@ export function ObjectForm({ objectId }: { objectId?: string }) {
             <TabsList aria-label="Вид карточки объекта">
               <TabsTrigger value="edit">Редактирование</TabsTrigger>
               <TabsTrigger value="faq">FAQ</TabsTrigger>
+              <TabsTrigger value="additional">Дополнительно</TabsTrigger>
             </TabsList>
             <TabsContent value="edit" forceMount className="space-y-6 text-base data-[state=inactive]:hidden">
               {fields}
             </TabsContent>
             <TabsContent value="faq">
               <ObjectFaqPanel objectId={objectId} initialAsk={false} />
+            </TabsContent>
+            <TabsContent value="additional" forceMount className="min-w-0 data-[state=inactive]:hidden">
+              <ObjectAdditionalPanel key={objectId} objectId={objectId}
+                onSaved={changes => setAudit(current => current && { ...current, ...changes })} />
             </TabsContent>
           </Tabs>
         ) : fields}
