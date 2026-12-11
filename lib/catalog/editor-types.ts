@@ -43,6 +43,7 @@ export type DictionaryValue = {
   code: string;
   label: string;
   registration_form?: RegistrationForm | null;
+  is_final?: boolean;
   review_roles?: ReviewRole[];
   owner_id?: string | null;
   owner_label?: string | null;

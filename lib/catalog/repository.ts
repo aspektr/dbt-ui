@@ -34,7 +34,7 @@ function asDictionary(row: Row): DictionaryValue {
     category: String(row.category) as DictionaryCategory,
     code: String(row.code),
     label: String(row.label),
-    ...(isStatus(row.category) ? { review_roles: row.review_roles as DictionaryValue["review_roles"] } : {}),
+    ...(isStatus(row.category) ? { is_final: Boolean(row.is_final), review_roles: row.review_roles as DictionaryValue["review_roles"] } : {}),
     ...(dictionaryHasEmail(row.category) ? { email: row.email ? String(row.email) : null } : {}),
     ...(row.category === "layer" ? { registration_form: row.registration_form as DictionaryValue["registration_form"] } : {}),
     ...(row.category === "owner" ? { owner_type: row.owner_type as OwnerType } : {}),
@@ -51,6 +51,12 @@ export async function listDictionaryValues(includeInactive = false) {
     LEFT JOIN dictionary_values o ON o.id = d.owner_id
     WHERE ${includeInactive} OR d.is_active ORDER BY d.category, d.sort_order, d.label`;
   return rows.map((row) => asDictionary(row as Row));
+}
+
+function finalFlag(category: unknown, value: unknown) {
+  if (value === undefined) return undefined;
+  if (!isStatus(category) || typeof value !== "boolean") throw new Error("Некорректный признак финишного статуса");
+  return value;
 }
 
 function reviewRoles(category: unknown, roles: DictionaryValue["review_roles"]) {
@@ -77,6 +83,7 @@ export async function createDictionaryValue(input: {
   email?: string | null;
   owner_type?: OwnerType;
   registration_form?: DictionaryValue["registration_form"];
+  is_final?: boolean;
   review_roles?: DictionaryValue["review_roles"];
   owner_id?: string | null;
 }) {
@@ -95,10 +102,10 @@ export async function createDictionaryValue(input: {
     }
     const ownerType = input.owner_type ?? (input.category === "owner" ? "object" : null);
     const [row] = await tx`
-      INSERT INTO dictionary_values (id, category, code, label, email, registration_form, owner_id, owner_type, review_roles, sort_order)
+      INSERT INTO dictionary_values (id, category, code, label, email, registration_form, owner_id, owner_type, is_final, review_roles, sort_order)
       VALUES (
         ${randomUUID()}, ${input.category}, ${code}, ${label}, ${email}, ${input.registration_form ?? null},
-        ${input.owner_id ?? null}, ${ownerType}, ${tx.array(reviewRoles(input.category, input.review_roles))}::text[],
+        ${input.owner_id ?? null}, ${ownerType}, ${finalFlag(input.category, input.is_final) ?? false}, ${tx.array(reviewRoles(input.category, input.review_roles))}::text[],
         COALESCE((SELECT max(sort_order) + 10 FROM dictionary_values WHERE category = ${input.category}), 10)
       )
       RETURNING *
@@ -145,6 +152,7 @@ export async function updateDictionaryValue(
     const [row] = await tx`
       UPDATE dictionary_values
       SET registration_form = ${input.registration_form === undefined ? existing.registration_form : input.registration_form},
+          is_final = ${finalFlag(existing.category, input.is_final) ?? existing.is_final},
           review_roles = ${input.review_roles === undefined ? tx`review_roles` : tx`${tx.array(reviewRoles(existing.category, input.review_roles))}::text[]`},
           owner_id = ${ownerId},
           owner_type = ${input.owner_type ?? existing.owner_type},

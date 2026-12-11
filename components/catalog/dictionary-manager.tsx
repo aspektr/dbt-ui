@@ -26,15 +26,22 @@ import {
   type DictionaryMap,
 } from "@/lib/catalog/editor-client";
 
-function ReviewRoles({ roles, change, disabled }: {
-  roles: ReviewRole[]; change: (roles: ReviewRole[]) => void; disabled: boolean;
+type StatusSettings = { review_roles?: ReviewRole[]; is_final?: boolean };
+
+function ReviewSettings({ roles, final, change, disabled }: {
+  roles: ReviewRole[]; final: boolean; change: (settings: StatusSettings) => void; disabled: boolean;
 }) {
   return <fieldset disabled={disabled} className="space-y-1 text-sm">
-    <legend>Кто проводит ревью</legend>
+    <legend>Настройки ревью</legend>
+    <label className="flex items-center gap-2">
+      <input type="checkbox" checked={final} onChange={event => change({ is_final: event.target.checked })} />
+      Финишный статус
+    </label>
+    <span>Кто проводит ревью</span>
     {(Object.keys(REVIEW_ROLES) as ReviewRole[]).map(role =>
       <label key={role} className="flex items-center gap-2">
-        <input type="checkbox" checked={roles.includes(role)} onChange={event =>
-          change(event.target.checked ? [...roles, role] : roles.filter(item => item !== role))} />
+        <input type="checkbox" disabled={final} checked={roles.includes(role)} onChange={event =>
+          change({ review_roles: event.target.checked ? [...roles, role] : roles.filter(item => item !== role) })} />
         {REVIEW_ROLES[role]}
       </label>)}
   </fieldset>;
@@ -43,7 +50,7 @@ function ReviewRoles({ roles, change, disabled }: {
 export function DictionaryManager() {
   const [section, setSection] = useState<DictionaryCategory | "consumers" | "links">("steward");
   const [data, setData] = useState<DictionaryMap | null>(null);
-  const [roles, setRoles] = useState<ReviewRole[]>([]);
+  const [reviewSettings, setReviewSettings] = useState<StatusSettings>({});
   const [email, setEmail] = useState("");
   const [assignment, setAssignment] = useState("");
   const [code, setCode] = useState("");
@@ -93,8 +100,8 @@ export function DictionaryManager() {
     setSaving(true);
     setError(null);
     try {
-      await addDictionaryValue({ category, code, label, ...assignmentFields(assignment), ...(isStatus(category) ? { review_roles: roles } : {}), ...(hasEmail ? { email } : {}) });
-      setRoles([]);
+      await addDictionaryValue({ category, code, label, ...assignmentFields(assignment), ...(isStatus(category) ? reviewSettings : {}), ...(hasEmail ? { email } : {}) });
+      setReviewSettings({});
       setEmail("");
       setAssignment("");
       setCode("");
@@ -120,7 +127,7 @@ export function DictionaryManager() {
               value={section}
               onValueChange={(value) => {
                 setSection(value as DictionaryCategory | "consumers" | "links");
-                setRoles([]);
+                setReviewSettings({});
                 setEmail("");
                 setAssignment("");
                 setCode("");
@@ -145,7 +152,8 @@ export function DictionaryManager() {
                 <div className="space-y-2"><Label htmlFor="code">Code</Label><Input id="code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="customer_domain" /></div>
                 <div className="space-y-2"><Label htmlFor="label">Название</Label><Input id="label" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Клиенты" /></div>
                 {hasEmail && <div className="space-y-2"><Label htmlFor="email">Электронная почта</Label><Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></div>}
-                {isStatus(category) && <ReviewRoles roles={roles} change={setRoles} disabled={saving} />}
+                {isStatus(category) && <ReviewSettings roles={reviewSettings.review_roles ?? []} final={!!reviewSettings.is_final}
+                  change={patch => setReviewSettings(current => ({ ...current, ...patch }))} disabled={saving} />}
                 {assignmentSelect(assignment, setAssignment)}
                 <Button disabled={(ownerRequired && !assignment) || (hasEmail && !email.trim()) || !code.trim() || !label.trim() || saving} onClick={add}><Plus />Добавить</Button>
               </CardContent>
@@ -166,10 +174,11 @@ export function DictionaryManager() {
                         setError(reason instanceof Error ? reason.message : "Ошибка сохранения");
                       }
                     })}
-                    {isStatus(category) && <ReviewRoles roles={item.review_roles ?? []} disabled={saving} change={async next => {
+                    {isStatus(category) && <ReviewSettings final={!!item.is_final} roles={item.review_roles ?? []} disabled={saving} change={async next => {
                       setSaving(true);
                       try {
-                        await patchDictionaryValue(item.id, { review_roles: next });
+                        await patchDictionaryValue(item.id, next);
+                        window.dispatchEvent(new Event("reviews-changed"));
                         await reload();
                         setError(null);
                       } catch (reason) {
