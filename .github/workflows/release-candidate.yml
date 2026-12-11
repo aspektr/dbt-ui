@@ -1,6 +1,7 @@
 name: Publish release candidate
 on:
   push:
+    branches: ['publish/v*-rc.*']
     tags: ['v*-rc.*']
 permissions:
   contents: write
@@ -11,6 +12,9 @@ jobs:
       - name: Publish annotated tag as a prerelease
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
           GH_REPO: ${{ github.repository }}
-        run: gh release create "$TAG" --verify-tag --prerelease --title "$TAG" --notes-from-tag
+        run: |
+          tag=${GITHUB_REF_NAME#publish/}
+          object=$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq .object.sha)
+          gh api "repos/$GH_REPO/git/tags/$object" --jq .message > "$RUNNER_TEMP/release.md"
+          gh release create "$tag" --repo "$GH_REPO" --verify-tag --prerelease --title "$tag" --notes-file "$RUNNER_TEMP/release.md"
