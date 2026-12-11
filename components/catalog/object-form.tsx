@@ -12,6 +12,7 @@ import { EMPTY, EMPTY_COLUMN } from "@/lib/catalog/object-defaults";
 import { YamlImport } from "./yaml-import";
 import { ObjectAdditionalPanel } from "./object-additional-panel";
 import { ObjectFaqPanel } from "./object-faq-panel";
+import { ObjectSql } from "./object-sql";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AppHeader } from "@/components/catalog/app-header";
 import { ColumnTestsEditor } from "@/components/catalog/column-tests-editor";
@@ -445,12 +446,14 @@ export function ObjectForm({ objectId, reviewVersion, reviewReturn }: { objectId
           <Tabs defaultValue="edit" className="gap-6">
             <TabsList aria-label="Вид карточки объекта">
               <TabsTrigger value="edit">Редактирование</TabsTrigger>
+              <TabsTrigger value="sql">SQL</TabsTrigger>
               <TabsTrigger value="faq">FAQ</TabsTrigger>
               <TabsTrigger value="additional">Дополнительно</TabsTrigger>
             </TabsList>
             <TabsContent value="edit" forceMount className="space-y-6 text-base data-[state=inactive]:hidden">
               {fields}
             </TabsContent>
+            <TabsContent value="sql"><ObjectSql key={objectId} objectId={objectId} /></TabsContent>
             <TabsContent value="faq">
               <ObjectFaqPanel objectId={objectId} initialAsk={false} />
             </TabsContent>
