@@ -15,7 +15,7 @@ export default async function ProfilePage() {
       <nav aria-label="Разделы профиля" className="flex flex-wrap gap-4">
         <ReviewLink /><FavoritesLink />
         <Link href="/profile/questions">Мои вопросы по данным</Link>
-        {user.editor && <Link href="/profile/connectors">Connectors</Link>}
+        {user.editor && <Link href="/profile/connectors">БД коннекторы</Link>}
       </nav>
     </div>
   </main>;
