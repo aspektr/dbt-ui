@@ -67,7 +67,7 @@ export function ObjectSql({objectId}:{objectId:string}) {
           <TabsContent value="code"><Textarea aria-label="Код SQL" spellCheck={false} maxLength={64000} className="min-h-48 font-mono"
             value={draft.statement} onChange={e => change({statement:e.target.value,result:null})}/></TabsContent>
           <TabsContent value="result">{draft.result ? <div className="space-y-2">
-            <p>{draft.result.rows.length} строк{draft.result.truncated && " · показаны первые 200"}</p>
+            <p>{draft.result.rows.length} строк{draft.result.truncated && " · результат ограничен"}</p>
             <div className="max-h-96 overflow-auto"><table className="w-full text-sm"><thead><tr>
               {draft.result.columns.map((c,i) => <th key={i} className="border p-2 text-left">{c}</th>)}</tr></thead>
               <tbody>{draft.result.rows.map((r,i) => <tr key={i}>{r.map((v,j) => <td key={j} className="border p-2">{v ?? "NULL"}</td>)}</tr>)}</tbody>
