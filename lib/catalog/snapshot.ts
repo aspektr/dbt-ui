@@ -193,6 +193,7 @@ function sortItems(
   field: SortField,
   dir: "asc" | "desc",
   details: Record<string, TableDetails>,
+  favoriteIds?: ReadonlySet<string>,
 ) {
   const mul = dir === "asc" ? 1 : -1;
   const q = query.trim();
@@ -203,7 +204,12 @@ function sortItems(
   }));
 
   scored.sort((a, b) => {
-    if (field === "relevance") {
+    if (field === "favorites" && favoriteIds) {
+      const aSaved = Boolean(a.it.object_id && favoriteIds.has(a.it.object_id));
+      const bSaved = Boolean(b.it.object_id && favoriteIds.has(b.it.object_id));
+      if (aSaved !== bSaved) return mul * (Number(aSaved) - Number(bSaved));
+    }
+    if (field === "relevance" || field === "favorites") {
       if (b.score !== a.score) return b.score - a.score;
       // fall through to name tie-break
     } else if (field === "name") {
@@ -303,6 +309,7 @@ export function snapshotSearch(
   req: SearchRequest,
   extraItems: TableHit[] = [],
   extraDetails: Record<string, TableDetails> = {},
+  favoriteIds?: ReadonlySet<string>,
 ): SearchResponse {
   const snap = loadSnapshot();
   const offset = Math.max(0, req.page.offset ?? 0);
@@ -311,7 +318,7 @@ export function snapshotSearch(
   const allItems = [...extraItems, ...snap.hits];
   const allDetails = { ...snap.tables, ...extraDetails };
   const filtered = applyFilters(allItems, req, allDetails);
-  const sorted = sortItems(filtered, req.query, req.sort.field, req.sort.direction, allDetails);
+  const sorted = sortItems(filtered, req.query, req.sort.field, req.sort.direction, allDetails, favoriteIds);
   const pageItems = sorted.slice(offset, offset + limit);
 
   // Facets are computed from the FULL filtered set (like typical faceted search).
@@ -382,12 +389,13 @@ export function snapshotSelection(
   req: SearchRequest,
   extraItems: TableHit[] = [],
   extraDetails: Record<string, TableDetails> = {},
+  favoriteIds?: ReadonlySet<string>,
 ): CatalogSelectionItem[] {
   const snap = loadSnapshot();
   const allItems = [...extraItems, ...snap.hits];
   const allDetails = { ...snap.tables, ...extraDetails };
   const filtered = applyFilters(allItems, req, allDetails);
-  const sorted = sortItems(filtered, req.query, req.sort.field, req.sort.direction, allDetails);
+  const sorted = sortItems(filtered, req.query, req.sort.field, req.sort.direction, allDetails, favoriteIds);
 
   return sorted.map((item) => ({
     item,

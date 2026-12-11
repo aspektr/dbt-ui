@@ -16,7 +16,7 @@ export type CatalogSummary = {
   last_profiled_at: string | null;
 };
 
-export type SortField = "relevance" | "name" | "row_count" | "profiled_at";
+export type SortField = "relevance" | "name" | "row_count" | "profiled_at" | "favorites";
 export type SortDirection = "asc" | "desc";
 
 export type SearchRequest = {
