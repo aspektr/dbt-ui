@@ -1,4 +1,5 @@
 import { authorize, authorizedAccount } from "@/lib/auth/session";
+import { ReviewError } from "@/lib/catalog/reviews";
 import { NextResponse } from "next/server";
 import type { CatalogObjectInput } from "@/lib/catalog/editor-types";
 import { deleteCatalogObject, getCatalogObject, updateCatalogObject } from "@/lib/catalog/repository";
@@ -16,8 +17,10 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   if (actor instanceof NextResponse) return actor;
   try {
     const { id } = await ctx.params;
-    return NextResponse.json(await updateCatalogObject(id, (await req.json()) as CatalogObjectInput, actor));
+    const version = req.headers.get("X-Review-Version");
+    return NextResponse.json(await updateCatalogObject(id, (await req.json()) as CatalogObjectInput, actor, version === null ? undefined : Number(version)));
   } catch (error) {
+    if (error instanceof ReviewError) return NextResponse.json({ message: error.message }, { status: error.status });
     const message = error instanceof Error ? error.message : "Unknown error";
     return NextResponse.json({ error: "failed_to_update_object", message }, { status: message === "not_found" ? 404 : 400 });
   }

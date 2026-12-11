@@ -41,6 +41,7 @@ export function addDictionaryValue(input: {
   label: string;
   email?: string | null;
   registration_form?: DictionaryValue["registration_form"];
+  review_roles?: DictionaryValue["review_roles"];
   owner_id?: string | null;
   owner_type?: DictionaryValue["owner_type"];
 }) {
@@ -92,10 +93,10 @@ export function getCatalogObjects() {
   return request<CatalogObjectRecord[]>("/catalog-api/objects");
 }
 
-export function saveCatalogObject(input: CatalogObjectInput, id?: string) {
+export function saveCatalogObject(input: CatalogObjectInput, id?: string, reviewVersion?: number) {
   return request<CatalogObjectRecord>(id ? `/catalog-api/objects/${id}` : "/catalog-api/objects", {
     method: id ? "PATCH" : "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...(reviewVersion === undefined ? {} : { "X-Review-Version": String(reviewVersion) }) },
     body: JSON.stringify(input),
   });
 }

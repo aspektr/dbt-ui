@@ -31,12 +31,19 @@ export type RegistrationForm = "datamart" | "raw";
 export const OWNER_TYPES = { object: "Владелец объекта", system: "Владелец системы" } as const;
 export type OwnerType = keyof typeof OWNER_TYPES;
 
+export const REVIEW_ROLES = { owner: "Владелец", steward: "Стьюард данных" } as const;
+export type ReviewRole = keyof typeof REVIEW_ROLES;
+export function isStatus(category: unknown) {
+  return category === "status" || category === "raw_status";
+}
+
 export type DictionaryValue = {
   id: string;
   category: DictionaryCategory;
   code: string;
   label: string;
   registration_form?: RegistrationForm | null;
+  review_roles?: ReviewRole[];
   owner_id?: string | null;
   owner_label?: string | null;
   owner_type?: OwnerType;

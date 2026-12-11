@@ -1,20 +1,40 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
-import { CircleUserRound } from "lucide-react";
+import { createContext, useContext, useCallback, useRef, useEffect, useState } from "react";
+import { useReviewRefresh } from "@/hooks/use-review-refresh";
+import { CircleUserRound, ClipboardCheck } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel } from "@/components/ui/dropdown-menu";
 import type { Account } from "@/lib/auth/session";
 
-export const ProfileContext = createContext<{ user: Account | null; basePath: string }>({ user: null, basePath: "" });
+export const ProfileContext = createContext<{ user: Account | null; basePath: string; reviewCount: number | null }>({ user: null, basePath: "", reviewCount: null });
 export function ProfileProvider({ user, basePath, children }: { user: Account | null; basePath: string; children: React.ReactNode }) {
-  return <ProfileContext.Provider value={{ user, basePath }}>{children}</ProfileContext.Provider>;
+  const [reviewCount, setReviewCount] = useState<number | null>(null);
+  const request = useRef<AbortController | null>(null);
+  const refresh = useCallback(async () => {
+    request.current?.abort();
+    if (!user?.verifiedEmail) { setReviewCount(0); return; }
+    const controller = new AbortController();
+    request.current = controller;
+    try {
+      const result = await fetch(basePath + "/catalog-api/profile/reviews?count=1", { signal: controller.signal, cache: "no-store" });
+      if (result.ok) setReviewCount((await result.json()).count);
+    } catch { /* Keep the previous count until the next refresh. */ }
+  }, [user?.verifiedEmail, basePath]);
+  useReviewRefresh(refresh);
+  useEffect(() => () => request.current?.abort(), [refresh]);
+  return <ProfileContext.Provider value={{ user, basePath, reviewCount }}>{children}</ProfileContext.Provider>;
 }
 export const useProfile = () => useContext(ProfileContext);
 
+export function ReviewLink() {
+  const { reviewCount } = useProfile();
+  return <Link href="/profile/reviews">Объекты на ревью · {reviewCount ?? "…"}</Link>;
+}
+
 export function ProfileMenu() {
-  const { user, basePath } = useProfile();
+  const { user, basePath, reviewCount } = useProfile();
   const [pending, setPending] = useState(0);
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -37,11 +57,18 @@ export function ProfileMenu() {
       window.removeEventListener("faq-changed", refresh);
     };
   }, [basePath, user, open]);
-  return <DropdownMenu open={open} onOpenChange={setOpen}>
-    <DropdownMenuTrigger asChild><Button variant="outline" size="sm" aria-label={pending ? `Профиль, ожидают ответа: ${pending}` : "Профиль"}><CircleUserRound />{pending > 0 && <span>{pending}</span>}</Button></DropdownMenuTrigger>
+  return <DropdownMenu open={open} onOpenChange={value => { setOpen(value); if (value) window.dispatchEvent(new Event("reviews-changed")); }}>
+    <DropdownMenuTrigger asChild>
+      <Button variant="outline" size="sm" aria-label={["Профиль", pending && `ожидают ответа: ${pending}`,
+        reviewCount && `объекты на ревью: ${reviewCount}`].filter(Boolean).join(", ")}>
+        <CircleUserRound />{pending > 0 && <span>{pending}</span>}
+        {!!reviewCount && <span className="flex items-center gap-1"><ClipboardCheck />{reviewCount}</span>}
+      </Button>
+    </DropdownMenuTrigger>
     <DropdownMenuContent align="end">
       {user ? <>
         <DropdownMenuLabel>{user.name} · {user.editor ? "Редактор" : "Читатель"}</DropdownMenuLabel>
+        <DropdownMenuItem asChild><Link href="/profile/reviews">Объекты на ревью · {reviewCount ?? "…"}</Link></DropdownMenuItem>
         <DropdownMenuItem asChild><Link href="/profile">Мои вопросы по данным</Link></DropdownMenuItem>
         {pending > 0 && <DropdownMenuItem asChild><Link href="/profile">Ожидают вашего ответа · {pending}</Link></DropdownMenuItem>}
         <form method="post" action={basePath + "/auth/logout"}><button className="w-full rounded px-2 py-1 text-left text-sm hover:bg-muted" type="submit">Выйти</button></form>
