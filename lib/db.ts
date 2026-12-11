@@ -415,6 +415,12 @@ async function migrateDatabase() {
       await tx`INSERT INTO sql_settings DEFAULT VALUES`;
       await tx`INSERT INTO catalog_migrations (name) VALUES ('sql_row_limit_v1')`;
     }
+    if (!applied.has("dictionary_modes_v1")) {
+      await tx`CREATE TABLE dictionary_modes (
+        directory text PRIMARY KEY, frozen boolean NOT NULL DEFAULT false
+      )`;
+      await tx`INSERT INTO catalog_migrations (name) VALUES ('dictionary_modes_v1')`;
+    }
     if (!applied.has("object_favorites_v1")) {
       await tx`CREATE TABLE object_favorites (
         issuer text NOT NULL, subject text NOT NULL,

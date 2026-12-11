@@ -1,3 +1,4 @@
+import { checkDirectoryWrite } from "./dictionary-modes-repository";
 import { checkReview } from "./reviews";
 import { assignments, canManageObjectContent } from "./object-access";
 import { randomUUID } from "node:crypto";
@@ -86,7 +87,7 @@ export async function createDictionaryValue(input: {
   is_final?: boolean;
   review_roles?: DictionaryValue["review_roles"];
   owner_id?: string | null;
-}) {
+}, user: Account) {
   await ensureDatabase();
   const code = input.category === "layer"
     ? input.code.trim().toLowerCase()
@@ -95,6 +96,7 @@ export async function createDictionaryValue(input: {
   if (!code || !label) throw new Error("code_and_label_required");
   const email = dictionaryHasEmail(input.category) ? validateContactEmail(input.email) : null;
   return sql.begin(async tx => {
+    await checkDirectoryWrite(tx, input.category, user);
     if (input.category === "source_system" && !input.owner_id) throw new Error("Выберите владельца системы");
     if (input.owner_id) {
       if (input.category !== "source_system") throw new Error("Владелец назначается системе-источнику");
@@ -123,11 +125,13 @@ async function validateOwner(tx: postgres.TransactionSql, id: string, type: Owne
 export async function updateDictionaryValue(
   id: string,
   input: Partial<DictionaryValue>,
+  user: Account,
 ) {
   await ensureDatabase();
   return sql.begin(async tx => {
     const [existing] = await tx`SELECT * FROM dictionary_values WHERE id = ${id} FOR UPDATE`;
     if (!existing) throw new Error("not_found");
+    await checkDirectoryWrite(tx, existing.category, user);
     const label = input.label?.trim() || String(existing.label);
     const email = dictionaryHasEmail(existing.category) && input.email !== undefined
       ? validateContactEmail(input.email) : null;
@@ -201,43 +205,50 @@ export async function listConsumers(includeInactive = false) {
   return rows.map((row) => asConsumer(row as Row));
 }
 
-export async function createConsumer(input: { name: string; type_id: string }) {
+export async function createConsumer(input: { name: string; type_id: string }, user: Account) {
   await ensureDatabase();
   const name = input.name?.trim();
   if (!name || !input.type_id) throw new Error("name_and_type_required");
-  const [type] = await sql`
-    SELECT id FROM dictionary_values
-    WHERE id = ${input.type_id} AND category = 'consumer_type' AND is_active = true
-  `;
-  if (!type) throw new Error("invalid_consumer_type");
   const id = randomUUID();
-  await sql`
-    INSERT INTO consumers (id, name, type_id)
-    VALUES (${id}, ${name}, ${input.type_id})
-  `;
+  await sql.begin(async tx => {
+    await checkDirectoryWrite(tx, "consumers", user);
+    const [type] = await tx`
+      SELECT id FROM dictionary_values
+      WHERE id = ${input.type_id} AND category = 'consumer_type' AND is_active = true
+    `;
+    if (!type) throw new Error("invalid_consumer_type");
+    await tx`
+      INSERT INTO consumers (id, name, type_id)
+      VALUES (${id}, ${name}, ${input.type_id})
+    `;
+  });
   return (await listConsumers(true)).find((consumer) => consumer.id === id);
 }
 
 export async function updateConsumer(
   id: string,
   input: { name?: string; type_id?: string; is_active?: boolean },
+  user: Account,
 ) {
   await ensureDatabase();
-  const [existing] = await sql`SELECT * FROM consumers WHERE id = ${id}`;
-  if (!existing) throw new Error("not_found");
-  const name = input.name?.trim() || String(existing.name);
-  const typeId = input.type_id || String(existing.type_id);
-  const active = input.is_active ?? Boolean(existing.is_active);
-  const [type] = await sql`
-    SELECT id FROM dictionary_values
-    WHERE id = ${typeId} AND category = 'consumer_type'
-  `;
-  if (!type) throw new Error("invalid_consumer_type");
-  await sql`
-    UPDATE consumers
-    SET name = ${name}, type_id = ${typeId}, is_active = ${active}
-    WHERE id = ${id}
-  `;
+  await sql.begin(async tx => {
+    await checkDirectoryWrite(tx, "consumers", user);
+    const [existing] = await tx`SELECT * FROM consumers WHERE id = ${id} FOR UPDATE`;
+    if (!existing) throw new Error("not_found");
+    const name = input.name?.trim() || String(existing.name);
+    const typeId = input.type_id || String(existing.type_id);
+    const active = input.is_active ?? Boolean(existing.is_active);
+    const [type] = await tx`
+      SELECT id FROM dictionary_values
+      WHERE id = ${typeId} AND category = 'consumer_type'
+    `;
+    if (!type) throw new Error("invalid_consumer_type");
+    await tx`
+      UPDATE consumers
+      SET name = ${name}, type_id = ${typeId}, is_active = ${active}
+      WHERE id = ${id}
+    `;
+  });
   return (await listConsumers(true)).find((consumer) => consumer.id === id);
 }
 

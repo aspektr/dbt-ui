@@ -17,7 +17,7 @@ import {
   patchConsumer,
 } from "@/lib/catalog/editor-client";
 
-export function ConsumerManager() {
+export function ConsumerManager({ readOnly }: { readOnly: boolean }) {
   const [consumers, setConsumers] = useState<ConsumerDirectoryValue[]>([]);
   const [types, setTypes] = useState<DictionaryValue[]>([]);
   const [name, setName] = useState("");
@@ -75,7 +75,7 @@ export function ConsumerManager() {
         <CardHeader><CardTitle>Новый потребитель</CardTitle><CardDescription>Потребителя можно будет прикреплять к нескольким витринам.</CardDescription></CardHeader>
         <CardContent className="grid gap-3 md:grid-cols-[1fr_1fr_auto] md:items-end">
           <div className="space-y-2"><Label htmlFor="consumer-name">Название</Label><Input id="consumer-name" value={name} onChange={(event) => setName(event.target.value)} placeholder="Например, Power BI" /></div>
-          <div className="space-y-2"><Label>Тип</Label><Select value={typeId} onValueChange={setTypeId}><SelectTrigger className="w-full"><SelectValue placeholder="Выберите тип" /></SelectTrigger><SelectContent>{types.filter((type) => type.is_active).map((type) => <SelectItem key={type.id} value={type.id}>{type.label}</SelectItem>)}</SelectContent></Select></div>
+          <div className="space-y-2"><Label>Тип</Label><Select disabled={readOnly} value={typeId} onValueChange={setTypeId}><SelectTrigger className="w-full"><SelectValue placeholder="Выберите тип" /></SelectTrigger><SelectContent>{types.filter((type) => type.is_active).map((type) => <SelectItem key={type.id} value={type.id}>{type.label}</SelectItem>)}</SelectContent></Select></div>
           <Button disabled={!name.trim() || !typeId || saving} onClick={add}><Plus />Добавить</Button>
         </CardContent>
       </Card>
@@ -93,7 +93,7 @@ export function ConsumerManager() {
                   if (nextName && nextName !== consumer.name) void update(consumer.id, { name: nextName });
                 }}
               />
-              <Select value={consumer.type_id} onValueChange={(nextTypeId) => void update(consumer.id, { type_id: nextTypeId })}>
+              <Select disabled={readOnly} value={consumer.type_id} onValueChange={(nextTypeId) => void update(consumer.id, { type_id: nextTypeId })}>
                 <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
                 <SelectContent>{types.filter((type) => type.is_active || type.id === consumer.type_id).map((type) => <SelectItem key={type.id} value={type.id}>{type.label}</SelectItem>)}</SelectContent>
               </Select>

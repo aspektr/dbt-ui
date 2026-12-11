@@ -35,7 +35,7 @@ export function CopyObjectDialog({ objectId }: { objectId: string }) {
     setError("");
     setOpen(next);
   }}>
-    <DialogTrigger asChild><Button variant="outline"><Copy />Создать копию</Button></DialogTrigger>
+    <DialogTrigger asChild><Button><Copy />Создать копию</Button></DialogTrigger>
     <DialogContent showCloseButton={!saving}>
       <DialogHeader>
         <DialogTitle>Создать копию объекта</DialogTitle>
