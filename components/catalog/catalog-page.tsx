@@ -48,6 +48,7 @@ const EMPTY_FILTERS: SearchRequest["filters"] = {
   statuses: [],
   raw_statuses: [],
   source_systems: [],
+  criticalities: [],
   consumers: [],
   row_count: { min: null, max: null },
 };

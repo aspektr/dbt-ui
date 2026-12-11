@@ -1,0 +1,16 @@
+name: Publish release candidate
+on:
+  push:
+    tags: ['v*-rc.*']
+permissions:
+  contents: write
+jobs:
+  prerelease:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish annotated tag as a prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$TAG" --verify-tag --prerelease --title "$TAG" --notes-from-tag

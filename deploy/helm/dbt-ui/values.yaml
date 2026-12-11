@@ -4,7 +4,7 @@ basePath: ""
 webSecret: dbt-ui-web
 imagePullSecrets: []
 web:
-  image: registry.example.org/catalog/web:af7d3c4
+  image: registry.example.org/catalog/web:v0.1.0-rc.3
   resources:
     requests: {cpu: 100m, memory: 256Mi}
 validator:

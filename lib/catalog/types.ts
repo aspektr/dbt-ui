@@ -39,6 +39,7 @@ export type SearchRequest = {
     statuses: string[];
     raw_statuses: string[];
     source_systems: string[];
+    criticalities: string[];
     consumers: string[];
     row_count: {
       min: number | null;
@@ -73,6 +74,7 @@ export type TableHit = {
   domain: string | null;
   owner: string | null;
   tech_user?: string | null;
+  criticality?: string | null;
   row_count: number | null;
   column_count: number | null;
   contains_pii: boolean;
@@ -149,6 +151,7 @@ export type SearchFacets = {
   statuses: TermsFacet;
   raw_statuses: TermsFacet;
   source_systems: TermsFacet;
+  criticalities: TermsFacet;
   consumers: TermsFacet;
   row_count: RowCountFacet;
 };
@@ -212,6 +215,7 @@ export type TableDetails = {
   domain: string | null;
   owner: string | null;
   tech_user?: string | null;
+  criticality?: string | null;
   row_count: number | null;
   profile_version: string | number | null;
   profiled_at: string | null;

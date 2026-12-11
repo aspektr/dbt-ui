@@ -297,22 +297,23 @@ async function validateRowCountPeriod(
   if (!period) throw new Error("invalid_row_count_period");
 }
 
-async function validateTechUser(
+async function validateDictionarySelection(
   tx: postgres.TransactionSql,
-  techUserId: string | null | undefined,
+  category: "tech_user" | "criticality",
+  valueId: string | null | undefined,
   existingId: string | null = null,
 ) {
-  if (techUserId == null) return;
-  if (typeof techUserId !== "string" || !techUserId.trim()) {
-    throw new Error("invalid_tech_user");
+  if (valueId == null) return;
+  if (typeof valueId !== "string" || !valueId.trim()) {
+    throw new Error(`invalid_${category}`);
   }
   const [value] = await tx`
     SELECT id FROM dictionary_values
-    WHERE id = ${techUserId} AND category = 'tech_user'
+    WHERE id = ${valueId} AND category = ${category}
       AND (is_active = true OR id = ${existingId})
     FOR SHARE
   `;
-  if (!value) throw new Error("invalid_tech_user");
+  if (!value) throw new Error(`invalid_${category}`);
 }
 
 async function resolveColumnTypes(
@@ -445,21 +446,22 @@ export async function createCatalogObject(rawInput: CatalogObjectInput, actor: A
   await sql.begin(async (tx) => {
     await prepareRegistration(tx, input);
     await validateRowCountPeriod(tx, input.row_count_period_id);
-    await validateTechUser(tx, input.tech_user_id);
+    await validateDictionarySelection(tx, "tech_user", input.tech_user_id);
+    await validateDictionarySelection(tx, "criticality", input.criticality_id);
     await resolveColumnTypes(tx, input.columns, undefined, Boolean(input.source_system_id));
     await tx`
       INSERT INTO catalog_objects (
         id, name, technical_name, description, row_count_bucket_id, row_count_period_id,
         steward_id, owner_id, layer_id, environment_id, department_id, domain_id,
         source_system_id, source_name, source_schema, source_object, load_mode,
-        status_id, contains_pii, contains_confidential_data, tech_user_id, created_by, updated_by
+        status_id, contains_pii, contains_confidential_data, tech_user_id, criticality_id, created_by, updated_by
       ) VALUES (
         ${id}, ${input.name}, ${input.technical_name}, ${input.description},
         ${input.row_count_bucket_id}, ${input.row_count_period_id ?? null}, ${input.steward_id}, ${input.owner_id}, ${input.layer_id},
         ${input.environment_id}, ${input.department_id}, ${input.domain_id},
         ${input.source_system_id ?? null}, ${input.source_name?.trim() ?? null}, ${input.source_schema?.trim() ?? null}, ${input.source_object?.trim() ?? null}, ${input.load_mode ?? null},
         ${input.status_id},
-        ${input.contains_pii}, ${input.contains_confidential_data ?? false}, ${input.tech_user_id ?? null},
+        ${input.contains_pii}, ${input.contains_confidential_data ?? false}, ${input.tech_user_id ?? null}, ${input.criticality_id ?? null},
         ${actorSnapshot(actor)}, ${actorSnapshot(actor)}
       )
     `;
@@ -477,13 +479,14 @@ export async function updateCatalogObject(id: string, rawInput: CatalogObjectInp
   const input = normalizeInput(rawInput);
   await sql.begin(async (tx) => {
     const [existing] = await tx`
-      SELECT row_count_period_id, tech_user_id, layer_id, source_system_id, status_id, owner_id, load_mode FROM catalog_objects
+      SELECT row_count_period_id, tech_user_id, criticality_id, layer_id, source_system_id, status_id, owner_id, load_mode FROM catalog_objects
       WHERE id = ${id} AND deleted_at IS NULL FOR UPDATE
     `;
     if (!existing) throw new Error("not_found");
     await prepareRegistration(tx, input, existing);
     await validateRowCountPeriod(tx, input.row_count_period_id, existing.row_count_period_id);
-    await validateTechUser(tx, input.tech_user_id, existing.tech_user_id);
+    await validateDictionarySelection(tx, "tech_user", input.tech_user_id, existing.tech_user_id);
+    await validateDictionarySelection(tx, "criticality", input.criticality_id, existing.criticality_id);
     await resolveColumnTypes(tx, input.columns, id, Boolean(input.source_system_id));
     const result = await tx`
       UPDATE catalog_objects SET
@@ -496,6 +499,8 @@ export async function updateCatalogObject(id: string, rawInput: CatalogObjectInp
         row_count_bucket_id = ${input.row_count_bucket_id},
         row_count_period_id = CASE WHEN ${input.row_count_period_id !== undefined}
           THEN ${input.row_count_period_id ?? null}::text ELSE row_count_period_id END,
+        criticality_id = CASE WHEN ${input.criticality_id !== undefined}
+          THEN ${input.criticality_id ?? null}::text ELSE criticality_id END,
         tech_user_id = CASE WHEN ${input.tech_user_id !== undefined}
           THEN ${input.tech_user_id ?? null}::text ELSE tech_user_id END,
         steward_id = ${input.steward_id}, owner_id = ${input.owner_id}, layer_id = ${input.layer_id},
@@ -616,6 +621,7 @@ export async function listCatalogObjects(): Promise<CatalogObjectRecord[]> {
       ["steward", object.steward_id],
       ["source_system", object.source_system_id],
       ["owner", object.source_system_id ? dictionaryMap.get(String(object.source_system_id))?.owner_id : object.owner_id],
+      ["criticality", object.criticality_id],
       ["tech_user", object.tech_user_id],
       ["layer", object.layer_id],
       ["environment", object.environment_id],
@@ -643,6 +649,7 @@ export async function listCatalogObjects(): Promise<CatalogObjectRecord[]> {
       row_count_period_id: object.row_count_period_id ? String(object.row_count_period_id) : null,
       steward_id: object.steward_id ? String(object.steward_id) : null,
       owner_id: object.owner_id ? String(object.owner_id) : null,
+      criticality_id: object.criticality_id ? String(object.criticality_id) : null,
       tech_user_id: object.tech_user_id ? String(object.tech_user_id) : null,
       layer_id: object.layer_id ? String(object.layer_id) : null,
       environment_id: object.environment_id ? String(object.environment_id) : null,
