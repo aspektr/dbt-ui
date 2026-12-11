@@ -383,6 +383,21 @@ async function migrateDatabase() {
       await tx`ALTER TABLE catalog_objects ADD COLUMN additional_markdown text NOT NULL DEFAULT ''`;
       await tx`INSERT INTO catalog_migrations (name) VALUES ('object_additional_markdown_v1')`;
     }
+    if (!applied.has("object_sql_v1")) {
+      await tx`CREATE TABLE sql_connectors (
+        id uuid PRIMARY KEY, issuer text NOT NULL, subject text NOT NULL,
+        name text NOT NULL, kind text NOT NULL, endpoint text NOT NULL,
+        username text NOT NULL, secret text NOT NULL
+      )`;
+      await tx`CREATE INDEX ON sql_connectors (issuer, subject)`;
+      await tx`CREATE TABLE object_queries (
+        id uuid PRIMARY KEY, object_id text NOT NULL REFERENCES catalog_objects(id) ON DELETE CASCADE,
+        connector uuid NOT NULL REFERENCES sql_connectors(id), name text NOT NULL,
+        statement text NOT NULL, comment text NOT NULL, result jsonb, updated_at timestamptz NOT NULL DEFAULT now()
+      )`;
+      await tx`CREATE INDEX ON object_queries (object_id, updated_at DESC)`;
+      await tx`INSERT INTO catalog_migrations (name) VALUES ('object_sql_v1')`;
+    }
     if (!applied.has("object_favorites_v1")) {
       await tx`CREATE TABLE object_favorites (
         issuer text NOT NULL, subject text NOT NULL,

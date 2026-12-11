@@ -325,3 +325,18 @@ docker compose up -d --no-deps web
 ```bash
 docker compose exec -T db psql -v ON_ERROR_STOP=1 -U dbt_ui -d dbt_ui < scripts/seed-demo-criticality.sql
 ```
+
+### SQL в карточке объекта
+
+В профиле редактора раздел **Connectors** хранит личные подключения. Для Oracle укажите
+`host:port/service`, для ClickHouse — адрес HTTP-интерфейса, для Spark — базовый URL
+Apache Kyuubi с включённым REST API v1 и Basic Authentication. Используйте учётные
+записи с правами чтения. В карточке объекта откройте **SQL → + SQL**, выберите
+коннектор и выполните запрос. Во вкладке **Результат** доступны до 200 строк.
+Название, SQL, комментарий и текущий результат сохраняются вместе и доступны автору.
+
+На сервере приложения задайте постоянный `SQL_CONNECTOR_KEY` (вывод
+`openssl rand -hex 32`) и `SQL_CONNECTOR_ENDPOINTS` (точные адреса баз через
+запятую в том же формате, что в профиле). В Compose это переменные файла
+`.env`, в Helm — ключи секрета `webSecret`. Сохраняйте резервную копию ключа
+вместе с резервной копией каталога для восстановления паролей.

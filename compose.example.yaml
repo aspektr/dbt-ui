@@ -6,6 +6,8 @@ services:
         ONYX_WEBAPP_BASE_PATH: ${ONYX_WEBAPP_BASE_PATH:-}
     restart: unless-stopped
     environment:
+      SQL_CONNECTOR_KEY: ${SQL_CONNECTOR_KEY:-}
+      SQL_CONNECTOR_ENDPOINTS: ${SQL_CONNECTOR_ENDPOINTS:-}
       PGHOST: db
       PGDATABASE: dbt_ui
       PGUSER: dbt_ui
