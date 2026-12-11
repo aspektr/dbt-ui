@@ -24,6 +24,7 @@ import { SummaryCards } from "@/components/catalog/summary-cards";
 import { FacetPanel } from "@/components/catalog/facet-panel";
 import { TableCard } from "@/components/catalog/table-card";
 import { TableDetailsSheet } from "@/components/catalog/table-details-sheet";
+import { useFavorites } from "./favorites";
 import { useProfile } from "./profile";
 import Link from "next/link";
 import { AppHeader } from "@/components/catalog/app-header";
@@ -77,6 +78,8 @@ export function CatalogPage({
     initialSearch ? { ...EMPTY_FILTERS, row_count: { min: null, max: null } } : EMPTY_FILTERS,
   );
   const [sortField, setSortField] = useState<SortField>("relevance");
+  const favorites = useFavorites();
+  const rankedFavorites = sortField === "favorites" ? favorites?.ids : undefined;
   const [sortDir, setSortDir] = useState<SortDirection>("desc");
 
   const [offset, setOffset] = useState(0);
@@ -160,7 +163,7 @@ export function CatalogPage({
         setSearchLoading(false);
       });
     return () => ac.abort();
-  }, [requestBody]);
+  }, [requestBody, rankedFavorites]);
 
   const total = searchRes?.total ?? 0;
   const currentPage = pageFromOffset(offset);
@@ -209,7 +212,7 @@ export function CatalogPage({
               />
             </div>
 
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Select
                 value={sortField}
                 onValueChange={(v) => {
@@ -217,14 +220,15 @@ export function CatalogPage({
                   setOffset(0);
                 }}
               >
-                <SelectTrigger className="w-[180px]">
+                <SelectTrigger aria-label="Критерий сортировки" className="w-[195px]">
                   <SelectValue placeholder="Сортировка" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="relevance">relevance</SelectItem>
-                  <SelectItem value="name">name</SelectItem>
-                  <SelectItem value="row_count">Количество новых строк</SelectItem>
-                  <SelectItem value="profiled_at">profiled_at</SelectItem>
+                  <SelectItem value="relevance">Релевантность</SelectItem>
+                  <SelectItem value="name">Наименование</SelectItem>
+                  <SelectItem value="row_count">Объем</SelectItem>
+                  <SelectItem value="profiled_at">Последнее обновление</SelectItem>
+                  <SelectItem value="favorites">Избранное</SelectItem>
                 </SelectContent>
               </Select>
               <Select
@@ -234,12 +238,12 @@ export function CatalogPage({
                   setOffset(0);
                 }}
               >
-                <SelectTrigger className="w-[110px]">
+                <SelectTrigger aria-label="Направление сортировки">
                   <SelectValue placeholder="Напр." />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="asc">asc</SelectItem>
-                  <SelectItem value="desc">desc</SelectItem>
+                  <SelectItem value="asc">По возрастанию</SelectItem>
+                  <SelectItem value="desc">По убыванию</SelectItem>
                 </SelectContent>
               </Select>
             </div>

@@ -1,3 +1,5 @@
+import { account } from "@/lib/auth/session";
+import { favoriteList } from "@/lib/catalog/favorites";
 import type { SearchRequest } from "@/lib/catalog/types";
 import { snapshotSearch, snapshotSelection } from "@/lib/catalog/snapshot";
 import { listCatalogObjects } from "@/lib/catalog/repository";
@@ -26,7 +28,9 @@ export function sanitizeSearchRequest(body: SearchRequest): SearchRequest {
   };
 }
 
-async function catalogSources() {
+async function catalogSources(request: SearchRequest) {
+  const user = request.sort.field === "favorites" ? await account() : null;
+  const favoriteIds = user ? new Set((await favoriteList(user)).map(item => item.id)) : undefined;
   const records = await listCatalogObjects();
   const hits = records.map(recordToHit);
   const details = Object.fromEntries(
@@ -35,15 +39,15 @@ async function catalogSources() {
       return [record.id, detail];
     }),
   );
-  return { hits, details };
+  return { hits, details, favoriteIds };
 }
 
 export async function searchAllCatalog(request: SearchRequest) {
-  const { hits, details } = await catalogSources();
-  return snapshotSearch(sanitizeSearchRequest(request), hits, details);
+  const { hits, details, favoriteIds } = await catalogSources(request);
+  return snapshotSearch(sanitizeSearchRequest(request), hits, details, favoriteIds);
 }
 
 export async function selectAllCatalog(request: SearchRequest) {
-  const { hits, details } = await catalogSources();
-  return snapshotSelection(sanitizeSearchRequest(request), hits, details);
+  const { hits, details, favoriteIds } = await catalogSources(request);
+  return snapshotSelection(sanitizeSearchRequest(request), hits, details, favoriteIds);
 }

@@ -48,7 +48,7 @@ export async function GET(req: Request) {
     }
 
     const parsed = JSON.parse(decodeBase64UrlToUtf8(r)) as SearchRequest;
-    return NextResponse.json(await searchAllCatalog(parsed));
+    return NextResponse.json(await searchAllCatalog(parsed), { headers: { "Cache-Control": "private, no-store" } });
   } catch (e) {
     const message = e instanceof Error ? e.message : "Unknown error";
     return NextResponse.json(
