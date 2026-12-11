@@ -496,6 +496,52 @@ export async function createCatalogObject(rawInput: CatalogObjectInput, actor: A
   return getCatalogObject(id);
 }
 
+export async function copyCatalogObject(sourceId: string, name: string, technicalName: string, actor: AuditActor) {
+  await ensureDatabase();
+  return sql.begin(async tx => {
+    // Existing catalogs allow duplicate display names. Serialize this check with catalog writes.
+    await tx`LOCK TABLE catalog_objects IN SHARE ROW EXCLUSIVE MODE`;
+    const [conflicts] = await tx`SELECT
+      EXISTS (SELECT FROM catalog_objects WHERE deleted_at IS NULL AND lower(trim(name)) = lower(${name})) AS name,
+      EXISTS (SELECT FROM catalog_objects WHERE deleted_at IS NULL AND technical_name = ${technicalName}) AS technical`;
+    if (conflicts.name || conflicts.technical) {
+      return { status: 409, body: { message: conflicts.name ? "Это название уже используется" : "Это техническое имя dbt уже используется" } };
+    }
+
+    const id = randomUUID();
+    const [copy] = await tx`INSERT INTO catalog_objects (
+      id, name, technical_name, description, row_count_bucket_id, row_count_period_id, steward_id, owner_id,
+      layer_id, environment_id, department_id, domain_id, source_system_id, source_name, source_schema,
+      source_object, load_mode, status_id, contains_pii, contains_confidential_data, tech_user_id, criticality_id,
+      created_by, updated_by)
+      SELECT ${id}, ${name}, ${technicalName}, description, row_count_bucket_id, row_count_period_id, steward_id, owner_id,
+        layer_id, environment_id, department_id, domain_id, source_system_id, source_name, source_schema,
+        source_object, load_mode, status_id, contains_pii, contains_confidential_data, tech_user_id, criticality_id,
+        ${actorSnapshot(actor)}, ${actorSnapshot(actor)}
+      FROM catalog_objects WHERE id = ${sourceId} AND deleted_at IS NULL RETURNING id`;
+    if (!copy) return { status: 404, body: { message: "Исходный объект не найден" } };
+
+    await tx`INSERT INTO object_dictionary_links (object_id, dictionary_value_id, kind)
+      SELECT ${id}, dictionary_value_id, kind FROM object_dictionary_links WHERE object_id = ${sourceId}`;
+    await tx`INSERT INTO object_consumers (object_id, consumer_id)
+      SELECT ${id}, consumer_id FROM object_consumers WHERE object_id = ${sourceId}`;
+    await tx`INSERT INTO model_tests (id, object_id, test_code, arguments)
+      SELECT gen_random_uuid(), ${id}, test_code, arguments FROM model_tests WHERE object_id = ${sourceId}`;
+    await tx`INSERT INTO catalog_columns (id, object_id, name, description, data_type_id, column_type_id,
+      key_indicator_name, nullable, contains_pii, ordinal_position)
+      SELECT gen_random_uuid(), ${id}, name, description, data_type_id, column_type_id,
+        key_indicator_name, nullable, contains_pii, ordinal_position FROM catalog_columns WHERE object_id = ${sourceId}`;
+    await tx`INSERT INTO column_tests (id, column_id, test_code, arguments)
+      SELECT gen_random_uuid(), target.id, test.test_code, test.arguments
+      FROM catalog_columns source JOIN column_tests test ON test.column_id = source.id
+      JOIN catalog_columns target ON target.object_id = ${id} AND target.name = source.name
+      WHERE source.object_id = ${sourceId}`;
+    await tx`INSERT INTO audit_log (entity_type, entity_id, action, payload)
+      VALUES ('catalog_object', ${id}, 'create', ${sql.json({ name, technical_name: technicalName, source_id: sourceId })})`;
+    return { status: 201, body: { id } };
+  });
+}
+
 export async function updateCatalogObject(id: string, rawInput: CatalogObjectInput, actor: Account, reviewVersion?: number) {
   await ensureDatabase();
   const input = normalizeInput(rawInput);

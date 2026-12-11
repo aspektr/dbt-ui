@@ -17,7 +17,7 @@ export default async function EditObjectPage({ params, searchParams }: {
   const fromReview = query.review === "1";
   if (user && (!user.editor || fromReview)) {
     const review = await findReview(id, user);
-    if (review && user.editor) return <ObjectForm objectId={id} reviewVersion={review.version} reviewReturn={returnTo} />;
+    if (review && user.editor) return <ObjectForm key={id} objectId={id} reviewVersion={review.version} reviewReturn={returnTo} />;
     if (review) {
       const [object, values] = await Promise.all([getCatalogObject(id), listDictionaryValues()]);
       if (!object) notFound();
@@ -26,5 +26,5 @@ export default async function EditObjectPage({ params, searchParams }: {
     }
     if (fromReview) return <p className="p-6">Объект больше не находится у вас на ревью.</p>;
   }
-  return <EditorAccess path={`/objects/${id}/edit`}><ObjectForm objectId={id} /></EditorAccess>;
+  return <EditorAccess path={`/objects/${id}/edit`}><ObjectForm key={id} objectId={id} /></EditorAccess>;
 }
