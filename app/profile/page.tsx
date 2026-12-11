@@ -25,19 +25,21 @@ export default async function ProfilePage() {
     if (!groups.has(q.object_id)) groups.set(q.object_id, []);
     groups.get(q.object_id)!.push(q);
   }
-  return <main className="mx-auto max-w-4xl space-y-6 p-4">
+  return <main className="mx-auto max-w-7xl space-y-6 p-4 md:p-6">
     <AppHeader />
-    <h1 className="text-2xl font-semibold">Профиль · {user.name}</h1>
-    {groups.size > 0 && <section className="space-y-3">
-      <h2 className="text-lg font-semibold">Ожидают вашего ответа · {pending.length}</h2>
-      {Array.from(groups, ([id, questions]) => <div key={id} className="space-y-2">
-        <h3><Link href={faqPath(id)} className="underline">{questions[0].object_name}</Link></h3>
-        <QuestionList questions={questions} />
-      </div>)}
-    </section>}
-    <section className="space-y-3">
-      <h2 className="text-lg font-semibold">Мои вопросы по данным</h2>
-      {mine.length ? <QuestionList questions={mine} /> : <p>Вы пока не задавали вопросов.</p>}
-    </section>
+    <div className="mx-auto max-w-4xl space-y-6">
+      <h1 className="text-2xl font-semibold">Профиль · {user.name}</h1>
+      {groups.size > 0 && <section className="space-y-3">
+        <h2 className="text-lg font-semibold">Ожидают вашего ответа · {pending.length}</h2>
+        {Array.from(groups, ([id, questions]) => <div key={id} className="space-y-2">
+          <h3><Link href={faqPath(id)} className="underline">{questions[0].object_name}</Link></h3>
+          <QuestionList questions={questions} />
+        </div>)}
+      </section>}
+      <section className="space-y-3">
+        <h2 className="text-lg font-semibold">Мои вопросы по данным</h2>
+        {mine.length ? <QuestionList questions={mine} /> : <p>Вы пока не задавали вопросов.</p>}
+      </section>
+    </div>
   </main>;
 }

@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { useProfile } from "./profile";
 import { Badge } from "@/components/ui/badge";
@@ -32,14 +31,12 @@ export function ObjectDetails({ details, initialFaq = false, thread, ask = false
   details: TableDetails; initialFaq?: boolean; thread?: string; ask?: boolean;
 }) {
   const { user } = useProfile();
-  const [tab, setTab] = useState(initialFaq ? "faq" : "details");
   const pii = details.pii;
   const piiWarn = !!pii && (pii.contains_pii || pii.classification !== "none");
-  return <Tabs value={tab} onValueChange={setTab} className="space-y-2">
+  return <Tabs defaultValue={initialFaq ? "faq" : "details"} className="space-y-2">
     {details.source === "manual" && details.object_id ? (
       <div className="flex flex-wrap gap-2">
         {user?.editor && <Button asChild size="sm"><Link href={`/objects/${details.object_id}/edit`}>Редактировать</Link></Button>}
-        <Button size="sm" variant="outline" onClick={() => setTab("faq")}>FAQ</Button>
         <YamlPreviewDialog objectId={details.object_id} technicalName={details.technical_name ?? details.name} />
       </div>
     ) : null}
