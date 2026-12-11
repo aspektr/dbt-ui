@@ -19,7 +19,8 @@ function reviewObjects(user: Account) {
       CASE WHEN 'owner' = ANY(status.review_roles) AND lower(trim(owner.email)) = ${email} THEN 'owner' END,
       CASE WHEN 'steward' = ANY(status.review_roles) AND lower(trim(steward.email)) = ${email} THEN 'steward' END
     ], NULL) AS roles) matches
-    WHERE o.deleted_at IS NULL AND (${isLocalAdmin(user)} OR cardinality(matches.roles) > 0)`;
+    WHERE o.deleted_at IS NULL AND status.is_final IS NOT TRUE
+      AND (${isLocalAdmin(user)} OR cardinality(matches.roles) > 0)`;
 }
 
 const fields = sql`o.id, o.name, o.version, o.status_id, to_char(o.status_entered_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS status_entered_at,

@@ -41,6 +41,7 @@ export function addDictionaryValue(input: {
   label: string;
   email?: string | null;
   registration_form?: DictionaryValue["registration_form"];
+  is_final?: boolean;
   review_roles?: DictionaryValue["review_roles"];
   owner_id?: string | null;
   owner_type?: DictionaryValue["owner_type"];

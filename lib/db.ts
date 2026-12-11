@@ -349,6 +349,11 @@ async function migrateDatabase() {
           (category IN ('status','raw_status') OR cardinality(review_roles) = 0))`;
       await tx`INSERT INTO catalog_migrations (name) VALUES ('status_review_roles_v1')`;
     }
+    if (!applied.has("final_status_v1")) {
+      await tx`ALTER TABLE dictionary_values ADD COLUMN is_final boolean NOT NULL DEFAULT false
+        CHECK (NOT is_final OR category IN ('status', 'raw_status'))`;
+      await tx`INSERT INTO catalog_migrations (name) VALUES ('final_status_v1')`;
+    }
     if (!applied.has("status_entered_at_v1")) {
       await tx`ALTER TABLE catalog_objects ADD COLUMN status_entered_at timestamptz`;
       await tx`UPDATE catalog_objects SET status_entered_at = created_at WHERE version = 1`;
