@@ -1,6 +1,7 @@
 "use client";
 
 import {useState} from "react";
+import {Plus} from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {useProfile} from "./profile";
@@ -25,7 +26,7 @@ export function SqlConnectors({initial}:{initial:Connector[]}) {
   const [error,setError] = useState("");
   return <section id="connectors" className="space-y-3">
     <div className="flex items-center justify-between"><h1 className="text-2xl font-semibold">Connectors</h1>
-      <Button variant="outline" onClick={() => setOpen(true)} disabled={open}>Добавить коннектор</Button></div>
+      <Button size="sm" onClick={() => setOpen(true)} disabled={open}><Plus />Добавить коннектор</Button></div>
     {items.length ? <ul className="divide-y rounded-md border">{items.map(c => <li key={c.id} className="p-3">
       <strong>{c.name}</strong> · {labels[c.kind]}<div className="break-all text-sm text-muted-foreground">{c.endpoint} · {c.username} · ********</div>
     </li>)}</ul> : <p>Коннекторов пока нет.</p>}
