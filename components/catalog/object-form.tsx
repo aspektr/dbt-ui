@@ -435,7 +435,7 @@ export function ObjectForm({ objectId, reviewVersion, reviewReturn }: { objectId
       <div className="mx-auto max-w-6xl space-y-6 p-4 md:p-6">
         <AppHeader />
         <div>
-          <div className="flex items-center gap-2"><h1 className="text-2xl font-semibold">{objectId ? "Редактирование объекта" : "Новый объект каталога"}</h1>
+          <div className="flex items-start justify-between gap-2"><h1 className="min-w-0 break-words text-2xl font-semibold">{objectId ? "Редактирование объекта" : "Новый объект каталога"}</h1>
             {objectId && <FavoriteButton id={objectId} />}
           </div>
           <p className="mt-1 text-sm text-muted-foreground">Сохранённые метаданные сразу появятся в каталоге и YAML preview.</p>
