@@ -8,6 +8,8 @@ import { useRouter } from "next/navigation";
 import { Plus, Save, Trash2 } from "lucide-react";
 import { EMPTY, EMPTY_COLUMN } from "@/lib/catalog/object-defaults";
 import { YamlImport } from "./yaml-import";
+import { ObjectFaqPanel } from "./object-faq-panel";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AppHeader } from "@/components/catalog/app-header";
 import { ColumnTestsEditor } from "@/components/catalog/column-tests-editor";
 import { ModelTestsEditor } from "@/components/catalog/model-tests-editor";
@@ -234,15 +236,7 @@ export function ObjectForm({ objectId }: { objectId?: string }) {
 
   if (loading) return <div className="mx-auto max-w-6xl p-6 text-sm text-muted-foreground">Загрузка формы…</div>;
 
-  return (
-    <main className="min-h-screen bg-background text-foreground">
-      <div className="mx-auto max-w-6xl space-y-6 p-4 md:p-6">
-        <AppHeader />
-        <div>
-          <h1 className="text-2xl font-semibold">{objectId ? "Редактирование объекта" : "Новый объект каталога"}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Сохранённые метаданные сразу появятся в каталоге и YAML preview.</p>
-        </div>
-        {objectId && audit && <ObjectAuditText audit={audit} />}
+  const fields = <>
         {error && <Alert variant="destructive"><AlertTitle>Ошибка</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
         <div className="grid max-w-lg gap-2"><Label htmlFor="registration-layer">Слой</Label>
           <select id="registration-layer" className="rounded-md border bg-background p-2" value={form.layer_id ?? ""} onChange={event => changeLayer(event.target.value)}>
@@ -430,6 +424,31 @@ export function ObjectForm({ objectId }: { objectId?: string }) {
           </div>
         </div>
         </>}
+  </>;
+
+  return (
+    <main className="min-h-screen bg-background text-foreground">
+      <div className="mx-auto max-w-6xl space-y-6 p-4 md:p-6">
+        <AppHeader />
+        <div>
+          <h1 className="text-2xl font-semibold">{objectId ? "Редактирование объекта" : "Новый объект каталога"}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Сохранённые метаданные сразу появятся в каталоге и YAML preview.</p>
+        </div>
+        {objectId && audit && <ObjectAuditText audit={audit} />}
+        {objectId ? (
+          <Tabs defaultValue="edit" className="gap-6">
+            <TabsList aria-label="Вид карточки объекта">
+              <TabsTrigger value="edit">Редактирование</TabsTrigger>
+              <TabsTrigger value="faq">FAQ</TabsTrigger>
+            </TabsList>
+            <TabsContent value="edit" forceMount className="space-y-6 text-base data-[state=inactive]:hidden">
+              {fields}
+            </TabsContent>
+            <TabsContent value="faq">
+              <ObjectFaqPanel objectId={objectId} initialAsk={false} />
+            </TabsContent>
+          </Tabs>
+        ) : fields}
       </div>
     </main>
   );
