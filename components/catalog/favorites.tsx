@@ -78,7 +78,7 @@ export function FavoriteButton({ id, name }: { id: string; name?: string }) {
   return <Button type="button" size="icon" variant="ghost" className="relative shrink-0"
     aria-label={name ? label + " · " + name : label} title={label} aria-pressed={saved}
     disabled={!state.items || state.pending.has(id)} onClick={() => state.toggle(id, saved)}>
-    <Heart className={saved ? "fill-current text-red-600" : ""} />
+    <Heart className={saved ? "fill-primary text-primary" : "text-primary"} />
   </Button>;
 }
 

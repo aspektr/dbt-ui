@@ -34,13 +34,13 @@ function ReviewSettings({ roles, final, change, disabled }: {
   return <fieldset disabled={disabled} className="space-y-1 text-sm">
     <legend>Настройки ревью</legend>
     <label className="flex items-center gap-2">
-      <input type="checkbox" checked={final} onChange={event => change({ is_final: event.target.checked })} />
+      <input type="checkbox" className="accent-primary" checked={final} onChange={event => change({ is_final: event.target.checked })} />
       Финишный статус
     </label>
     <span>Кто проводит ревью</span>
     {(Object.keys(REVIEW_ROLES) as ReviewRole[]).map(role =>
       <label key={role} className="flex items-center gap-2">
-        <input type="checkbox" disabled={final} checked={roles.includes(role)} onChange={event =>
+        <input type="checkbox" className="accent-primary" disabled={final} checked={roles.includes(role)} onChange={event =>
           change({ review_roles: event.target.checked ? [...roles, role] : roles.filter(item => item !== role) })} />
         {REVIEW_ROLES[role]}
       </label>)}
@@ -136,7 +136,7 @@ export function DictionaryManager() {
               }}
             >
               <SelectTrigger className="w-full md:w-96"><SelectValue /></SelectTrigger>
-              <SelectContent>
+              <SelectContent className="[&_.lucide-check]:text-primary!">
                 {DICTIONARY_CATEGORIES.map((key) => <SelectItem key={key} value={key}>{DICTIONARY_LABELS[key]}</SelectItem>)}
                 <SelectItem value="consumers">Потребители</SelectItem>
                 <SelectItem value="links">Ссылки</SelectItem>
