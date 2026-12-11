@@ -9,6 +9,7 @@ export const EMPTY: CatalogObjectInput = {
   steward_id: null,
   owner_id: null,
   tech_user_id: null,
+  criticality_id: null,
   layer_id: null,
   environment_id: null,
   department_id: null,

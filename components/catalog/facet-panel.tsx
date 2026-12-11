@@ -25,6 +25,7 @@ const FACET_CONFIG: Array<{ key: keyof SearchFacets; title: string }> = [
   { key: "statuses", title: "Статусы витрин" },
   { key: "raw_statuses", title: "Статусы сырых данных" },
   { key: "source_systems", title: "Системы-источники" },
+  { key: "criticalities", title: "Критичность" },
   { key: "consumers", title: "Потребители" },
   { key: "contains_pii", title: "Перс.данные" },
   { key: "entities", title: "Бизнес сущности" },
@@ -155,7 +156,7 @@ export function FacetPanel({
             const facet = facets?.[cfg.key];
             const values = cfg.key === "row_count"
               ? buckets.map(bucket => ({ ...bucket, value: String(bucket.from) }))
-              : facets?.[cfg.key].values ?? [];
+              : facets?.[cfg.key]?.values ?? [];
             const selected = cfg.key === "row_count"
               ? selectedBucket ? [String(selectedBucket.from)] : []
               : filters[cfg.key] ?? [];

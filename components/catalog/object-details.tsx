@@ -66,6 +66,7 @@ export function ObjectDetails({ details, initialFaq = false, thread, ask = false
           {details.layer ? <Badge variant="secondary">Слой: {details.layer}</Badge> : null}
           {details.environment ? <Badge variant="secondary">Среда: {details.environment}</Badge> : null}
           {details.department ? <Badge variant="secondary">Технологический стек: {details.department}</Badge> : null}
+          {details.criticality ? <Badge variant="outline">Критичность: {details.criticality}</Badge> : null}
           {details.status ? <Badge variant="outline">Статус: {details.status}</Badge> : null}
           <Badge variant="secondary">Конфиденциальные данные: {details.contains_confidential_data ? "да" : "нет"}</Badge>
           {pii ? (

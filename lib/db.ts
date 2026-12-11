@@ -262,70 +262,94 @@ const seeds: Array<[string, string, string, string, number, boolean]> = [
   ["type-json", "data_type", "json", "json", 90, true]
 ];
 
-export async function ensureDatabase() {
-  if (!schemaPromise) {
-    schemaPromise = (async () => {
-      await sql.unsafe(schemaSql);
-      await sql`
-        INSERT INTO system_links (code, url) VALUES
-          ('dashboard', ${process.env.DASHBOARD_URL?.trim() || null}),
-          ('repo', NULL), ('dbt', NULL), ('omd', NULL)
-        ON CONFLICT (code) DO NOTHING
-      `;
-      for (const [id, category, code, label, sortOrder, system] of seeds) {
-        await sql`
-          INSERT INTO dictionary_values
-            (id, category, code, label, sort_order, is_system)
-          VALUES
-            (${id}, ${category}, ${code}, ${label}, ${sortOrder}, ${system})
-          ON CONFLICT (category, code) DO NOTHING
-        `;
-      }
-      await sql.begin(async tx => {
-        await tx`CREATE TABLE IF NOT EXISTS catalog_migrations (name text PRIMARY KEY)`;
-        const applied = await tx`INSERT INTO catalog_migrations VALUES ('raw_registration_v1')
-          ON CONFLICT DO NOTHING RETURNING name`;
-        if (!applied.length) return;
-        await tx`UPDATE dictionary_values SET registration_form = CASE code WHEN 'src' THEN 'raw' ELSE 'datamart' END
-          WHERE category = 'layer' AND code IN ('src', 'dm')`;
-      });
-      await sql.begin(async tx => {
-        const applied = await tx`INSERT INTO catalog_migrations VALUES ('ai_platform_link_v1')
-          ON CONFLICT DO NOTHING RETURNING name`;
-        if (!applied.length) return;
-        await tx`ALTER TABLE system_links
-          DROP CONSTRAINT system_links_code_check,
-          ADD CONSTRAINT system_links_code_check CHECK (code IN ('dashboard', 'repo', 'dbt', 'omd', 'ai_platform'))`;
-        await tx`INSERT INTO system_links (code) VALUES ('ai_platform') ON CONFLICT DO NOTHING`;
-      });
-      await sql.begin(async tx => {
-        const applied = await tx`INSERT INTO catalog_migrations VALUES ('owner_types_v1')
-          ON CONFLICT DO NOTHING RETURNING name`;
-        if (!applied.length) return;
-        await tx`ALTER TABLE dictionary_values ADD COLUMN owner_type text`;
-        const [shared] = await tx`SELECT s.owner_id FROM dictionary_values s
-          JOIN catalog_objects o ON o.owner_id = s.owner_id
-          WHERE s.category = 'source_system' AND o.deleted_at IS NULL LIMIT 1`;
-        if (shared) throw new Error(`Разделите назначения владельца ${shared.owner_id} для системы и объекта перед миграцией`);
-        await tx`UPDATE dictionary_values o SET owner_type = CASE WHEN EXISTS (
-          SELECT FROM dictionary_values s WHERE s.category = 'source_system' AND s.owner_id = o.id
-        ) THEN 'system' ELSE 'object' END WHERE o.category = 'owner'`;
-        await tx`ALTER TABLE dictionary_values ADD CONSTRAINT dictionary_owner_type CHECK (
-          CASE WHEN category = 'owner' THEN owner_type IS NOT NULL AND owner_type IN ('object','system')
-          ELSE owner_type IS NULL END)`;
-      });
-      await sql.begin(async tx => {
-        const applied = await tx`INSERT INTO catalog_migrations VALUES ('required_source_owner_v1')
-          ON CONFLICT DO NOTHING RETURNING name`;
-        if (!applied.length) return;
-        // Existing unassigned systems remain readable until an editor chooses their owner.
-        await tx`ALTER TABLE dictionary_values ADD CONSTRAINT source_system_requires_owner
-          CHECK (category <> 'source_system' OR owner_id IS NOT NULL) NOT VALID`;
-      });
-    })().catch((error) => {
-      schemaPromise = null;
-      throw error;
-    });
+async function initializeLegacySchema(tx: postgres.TransactionSql) {
+  await tx.unsafe(schemaSql);
+  await tx`
+    INSERT INTO system_links (code, url) VALUES
+      ('dashboard', ${process.env.DASHBOARD_URL?.trim() || null}),
+      ('repo', NULL), ('dbt', NULL), ('omd', NULL)
+    ON CONFLICT (code) DO NOTHING
+  `;
+  for (const [id, category, code, label, sortOrder, system] of seeds) {
+    await tx`
+      INSERT INTO dictionary_values
+        (id, category, code, label, sort_order, is_system)
+      VALUES
+        (${id}, ${category}, ${code}, ${label}, ${sortOrder}, ${system})
+      ON CONFLICT (category, code) DO NOTHING
+    `;
   }
+  await tx.savepoint(async tx => {
+    const applied = await tx`INSERT INTO catalog_migrations VALUES ('raw_registration_v1')
+      ON CONFLICT DO NOTHING RETURNING name`;
+    if (!applied.length) return;
+    await tx`UPDATE dictionary_values SET registration_form = CASE code WHEN 'src' THEN 'raw' ELSE 'datamart' END
+      WHERE category = 'layer' AND code IN ('src', 'dm')`;
+  });
+  await tx.savepoint(async tx => {
+    const applied = await tx`INSERT INTO catalog_migrations VALUES ('ai_platform_link_v1')
+      ON CONFLICT DO NOTHING RETURNING name`;
+    if (!applied.length) return;
+    await tx`ALTER TABLE system_links
+      DROP CONSTRAINT system_links_code_check,
+      ADD CONSTRAINT system_links_code_check CHECK (code IN ('dashboard', 'repo', 'dbt', 'omd', 'ai_platform'))`;
+    await tx`INSERT INTO system_links (code) VALUES ('ai_platform') ON CONFLICT DO NOTHING`;
+  });
+  await tx.savepoint(async tx => {
+    const applied = await tx`INSERT INTO catalog_migrations VALUES ('owner_types_v1')
+      ON CONFLICT DO NOTHING RETURNING name`;
+    if (!applied.length) return;
+    await tx`ALTER TABLE dictionary_values ADD COLUMN owner_type text`;
+    const [shared] = await tx`SELECT s.owner_id FROM dictionary_values s
+      JOIN catalog_objects o ON o.owner_id = s.owner_id
+      WHERE s.category = 'source_system' AND o.deleted_at IS NULL LIMIT 1`;
+    if (shared) throw new Error(`Разделите назначения владельца ${shared.owner_id} для системы и объекта перед миграцией`);
+    await tx`UPDATE dictionary_values o SET owner_type = CASE WHEN EXISTS (
+      SELECT FROM dictionary_values s WHERE s.category = 'source_system' AND s.owner_id = o.id
+    ) THEN 'system' ELSE 'object' END WHERE o.category = 'owner'`;
+    await tx`ALTER TABLE dictionary_values ADD CONSTRAINT dictionary_owner_type CHECK (
+      CASE WHEN category = 'owner' THEN owner_type IS NOT NULL AND owner_type IN ('object','system')
+      ELSE owner_type IS NULL END)`;
+  });
+  await tx.savepoint(async tx => {
+    const applied = await tx`INSERT INTO catalog_migrations VALUES ('required_source_owner_v1')
+      ON CONFLICT DO NOTHING RETURNING name`;
+    if (!applied.length) return;
+    // Existing unassigned systems remain readable until an editor chooses their owner.
+    await tx`ALTER TABLE dictionary_values ADD CONSTRAINT source_system_requires_owner
+      CHECK (category <> 'source_system' OR owner_id IS NOT NULL) NOT VALID`;
+  });
+}
+
+async function migrateDatabase() {
+  await sql.begin(async tx => {
+    await tx`SET LOCAL lock_timeout = '2s'`;
+    await tx`SELECT pg_advisory_xact_lock(132984, 1)`;
+    const [schema] = await tx`SELECT to_regclass('catalog_migrations') AS journal,
+      to_regclass('faq_messages') AS faq`;
+    if (!schema.journal) {
+      await tx`CREATE TABLE catalog_migrations (name text PRIMARY KEY)`;
+    }
+    const rows = await tx`SELECT name FROM catalog_migrations`;
+    const applied = new Set(rows.map(row => row.name));
+    if (!applied.has("baseline_rc2")) {
+      // rc.2 created FAQ tables after the last journaled legacy migration.
+      const initialized = schema.faq && ["raw_registration_v1", "ai_platform_link_v1",
+        "owner_types_v1", "required_source_owner_v1"].every(name => applied.has(name));
+      if (!initialized) await initializeLegacySchema(tx);
+      await tx`INSERT INTO catalog_migrations (name) VALUES ('baseline_rc2')`;
+    }
+    if (!applied.has("object_criticality_v1")) {
+      await tx`ALTER TABLE catalog_objects ADD COLUMN criticality_id text REFERENCES dictionary_values(id)`;
+      await tx`INSERT INTO catalog_migrations (name) VALUES ('object_criticality_v1')`;
+    }
+  });
+}
+
+export function ensureDatabase() {
+  schemaPromise ??= migrateDatabase().catch(error => {
+    schemaPromise = null;
+    throw error;
+  });
   return schemaPromise;
 }

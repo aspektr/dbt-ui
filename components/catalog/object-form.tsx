@@ -113,7 +113,7 @@ export function ObjectForm({ objectId }: { objectId?: string }) {
       objectId ? getCatalogObject(objectId) : Promise.resolve(null),
     ])
       .then(([dictionaryData, consumers, objects, object]) => {
-        for (const category of ["row_count_bucket", "row_count_period", "tech_user", "layer", "status", "source_system", "load_mode", "owner"] as const) {
+        for (const category of ["row_count_bucket", "row_count_period", "tech_user", "criticality", "layer", "status", "source_system", "load_mode", "owner"] as const) {
           const selected = object?.dictionaries[category];
           if (selected && !dictionaryData[selected.category].some((item) => item.id === selected.id)) {
             dictionaryData[selected.category].push(selected);
@@ -134,6 +134,7 @@ export function ObjectForm({ objectId }: { objectId?: string }) {
           setForm({
             ...editable,
             row_count_period_id: object.row_count_period_id ?? null,
+            criticality_id: object.criticality_id ?? null,
             tech_user_id: object.tech_user_id ?? null,
             contains_confidential_data: object.contains_confidential_data ?? false,
             contains_pii: object.contains_pii || object.columns.some((column) => column.contains_pii),
@@ -324,6 +325,7 @@ export function ObjectForm({ objectId }: { objectId?: string }) {
             {([
               ["steward_id", "steward", "Стьюард данных"],
               ["owner_id", "owner", "Владелец объекта"],
+              ["criticality_id", "criticality", "Критичность"],
               ["tech_user_id", "tech_user", "Учетная запись airflow (tech_user)"],
               ["environment_id", "environment", "Среда"],
               ["department_id", "department", "Технологический стек"],

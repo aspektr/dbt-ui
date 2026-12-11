@@ -6,7 +6,7 @@ import { EMPTY, EMPTY_COLUMN } from "./object-defaults";
 
 type Fields = Record<string, unknown>;
 const scalarCategories = [
-  "owner", "steward", "row_count_bucket", "row_count_period", "tech_user",
+  "owner", "steward", "row_count_bucket", "row_count_period", "tech_user", "criticality",
   "layer", "environment", "department", "domain", "status",
 ] as const;
 

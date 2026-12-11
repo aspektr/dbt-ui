@@ -4,6 +4,7 @@ export const DICTIONARY_CATEGORIES = [
   "steward",
   "owner",
   "tech_user",
+  "criticality",
   "layer",
   "environment",
   "department",
@@ -123,6 +124,7 @@ export type CatalogObjectInput = {
   steward_id: string | null;
   owner_id: string | null;
   tech_user_id?: string | null;
+  criticality_id?: string | null;
   layer_id: string | null;
   environment_id: string | null;
   department_id: string | null;
@@ -153,6 +155,7 @@ export type ObjectAudit = {
 export type CatalogObjectRecord = ObjectAudit & Omit<CatalogObjectInput, "columns"> & {
   row_count_period_id: string | null;
   tech_user_id: string | null;
+  criticality_id: string | null;
   id: string;
   version: number;
   dictionaries: Partial<Record<DictionaryCategory, DictionaryValue>>;
@@ -168,6 +171,7 @@ export const DICTIONARY_LABELS: Record<DictionaryCategory, string> = {
   steward: "Стьюарды данных",
   owner: "Владельцы",
   tech_user: "Учетные записи airflow",
+  criticality: "Критичность",
   layer: "Слои",
   environment: "Среды",
   department: "Технологический стек",
