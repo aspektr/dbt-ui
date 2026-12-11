@@ -343,6 +343,10 @@ async function migrateDatabase() {
       await tx`ALTER TABLE catalog_objects ADD COLUMN criticality_id text REFERENCES dictionary_values(id)`;
       await tx`INSERT INTO catalog_migrations (name) VALUES ('object_criticality_v1')`;
     }
+    if (!applied.has("object_additional_markdown_v1")) {
+      await tx`ALTER TABLE catalog_objects ADD COLUMN additional_markdown text NOT NULL DEFAULT ''`;
+      await tx`INSERT INTO catalog_migrations (name) VALUES ('object_additional_markdown_v1')`;
+    }
   });
 }
 

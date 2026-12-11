@@ -106,3 +106,15 @@ export function deleteCatalogObject(id: string) {
     { method: "DELETE" },
   );
 }
+
+export function getObjectAdditional(id: string) {
+  return request<{ markdown: string }>(`/catalog-api/objects/${encodeURIComponent(id)}/additional`, { cache: "no-store" });
+}
+
+export function saveObjectAdditional(id: string, markdown: string) {
+  return request<{ markdown: string; updated_at: string; updated_by: string }>(`/catalog-api/objects/${encodeURIComponent(id)}/additional`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ markdown }),
+  });
+}
