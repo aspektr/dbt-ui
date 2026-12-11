@@ -1,5 +1,7 @@
 "use client";
 
+import { FavoriteButton } from "./favorites";
+
 import { useEffect, useMemo, useState } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -53,7 +55,7 @@ export function TableDetailsSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="w-full sm:max-w-xl p-0">
         <div className="p-4">
-          <SheetHeader>
+          <SheetHeader className="flex-row items-center gap-2 pr-8">
             <SheetTitle className="text-base">
               {table
                 ? table.source === "manual"
@@ -61,6 +63,7 @@ export function TableDetailsSheet({
                   : `${table.database}.${table.schema}.${table.name}`
                 : "Таблица"}
             </SheetTitle>
+            {table?.objectId && <FavoriteButton id={table.objectId} name={table.name} />}
           </SheetHeader>
         </div>
         <Separator />

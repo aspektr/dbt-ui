@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useCallback, useRef, useEffect, useState } from "react";
+import { FavoritesProvider, useFavorites } from "./favorites";
 import { isLocalAdmin } from "@/lib/auth/local-admin";
 import { useReviewRefresh } from "@/hooks/use-review-refresh";
 import { CircleUserRound, ClipboardCheck } from "lucide-react";
@@ -26,7 +27,9 @@ export function ProfileProvider({ user, basePath, children }: { user: Account | 
   }, [user, hasReviewQueue, basePath]);
   useReviewRefresh(refresh);
   useEffect(() => () => request.current?.abort(), [refresh]);
-  return <ProfileContext.Provider value={{ user, basePath, reviewCount }}>{children}</ProfileContext.Provider>;
+  return <ProfileContext.Provider value={{ user, basePath, reviewCount }}>{user
+    ? <FavoritesProvider key={JSON.stringify([user.issuer, user.subject])} basePath={basePath}>{children}</FavoritesProvider>
+    : children}</ProfileContext.Provider>;
 }
 export const useProfile = () => useContext(ProfileContext);
 
@@ -37,6 +40,7 @@ export function ReviewLink() {
 
 export function ProfileMenu() {
   const { user, basePath, reviewCount } = useProfile();
+  const favorites = useFavorites();
   const [pending, setPending] = useState(0);
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -71,6 +75,7 @@ export function ProfileMenu() {
       {user ? <>
         <DropdownMenuLabel>{user.name} · {user.editor ? "Редактор" : "Читатель"}</DropdownMenuLabel>
         <DropdownMenuItem asChild><Link href="/profile/reviews">Объекты на ревью · {reviewCount ?? "…"}</Link></DropdownMenuItem>
+        <DropdownMenuItem asChild><Link href="/profile/favorites">Избранное · {favorites?.items?.length ?? "…"}</Link></DropdownMenuItem>
         <DropdownMenuItem asChild><Link href="/profile">Мои вопросы по данным</Link></DropdownMenuItem>
         {pending > 0 && <DropdownMenuItem asChild><Link href="/profile">Ожидают вашего ответа · {pending}</Link></DropdownMenuItem>}
         <form method="post" action={basePath + "/auth/logout"}><button className="w-full rounded px-2 py-1 text-left text-sm hover:bg-muted" type="submit">Выйти</button></form>
