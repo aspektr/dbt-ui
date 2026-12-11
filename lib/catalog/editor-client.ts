@@ -102,6 +102,14 @@ export function saveCatalogObject(input: CatalogObjectInput, id?: string, review
   });
 }
 
+export function copyCatalogObject(id: string, name: string, technicalName: string) {
+  return request<{ id: string }>(`/catalog-api/objects/${encodeURIComponent(id)}/copy`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, technical_name: technicalName }),
+  });
+}
+
 export function deleteCatalogObject(id: string) {
   return request<{ id: string; name: string; technical_name: string; deleted_at: string }>(
     `/catalog-api/objects/${id}`,

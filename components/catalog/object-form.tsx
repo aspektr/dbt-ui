@@ -19,6 +19,7 @@ import { ColumnTestsEditor } from "@/components/catalog/column-tests-editor";
 import { ModelTestsEditor } from "@/components/catalog/model-tests-editor";
 import { RowArrivalFields } from "@/components/catalog/row-arrival-fields";
 import { ConsumerSelect } from "@/components/catalog/consumer-select";
+import { CopyObjectDialog } from "./copy-object-dialog";
 import { DeleteObjectDialog } from "@/components/catalog/delete-object-dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -437,7 +438,10 @@ export function ObjectForm({ objectId, reviewVersion, reviewReturn }: { objectId
         <AppHeader />
         <div>
           <div className="flex items-start justify-between gap-2"><h1 className="min-w-0 break-words text-2xl font-semibold">{objectId ? "Редактирование объекта" : "Новый объект каталога"}</h1>
-            {objectId && <FavoriteButton id={objectId} />}
+            {objectId && <div className="flex flex-wrap items-center justify-end gap-2">
+              {audit && <CopyObjectDialog key={objectId} objectId={objectId} />}
+              <FavoriteButton id={objectId} />
+            </div>}
           </div>
           <p className="mt-1 text-sm text-muted-foreground">Сохранённые метаданные сразу появятся в каталоге и YAML preview.</p>
         </div>
