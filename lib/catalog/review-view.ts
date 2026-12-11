@@ -19,7 +19,7 @@ export function reviewQuery(tab: string | undefined, sort: ReviewSort) {
   return params.toString();
 }
 
-export function reviewPath({ tab, sort }: ReviewQuery) {
+export function reviewPath({ tab, sort }: ReviewQuery, path = "/profile/reviews") {
   const query = reviewQuery(tab, reviewSort(sort));
-  return "/profile/reviews" + (query ? "?" + query : "");
+  return path + (query ? "?" + query : "");
 }

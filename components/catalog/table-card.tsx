@@ -1,7 +1,7 @@
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import type { TableHit } from "@/lib/catalog/types";
-import { cn } from "@/lib/utils";
+import { FavoriteButton } from "./favorites";
 
 function formatDate(iso: string | null) {
   if (!iso) return null;
@@ -30,19 +30,14 @@ export function TableCard({
   const piiWarn = item.contains_pii || item.pii_classification !== "none";
 
   return (
-    <Card
-      className={cn(
-        "shadow-none cursor-pointer hover:bg-accent/40 transition-colors",
-      )}
-      onClick={onOpen}
-      role="button"
-      tabIndex={0}
-    >
+    <Card className="relative shadow-none hover:bg-accent/40 transition-colors">
       <CardHeader className="p-4 pb-0">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
             <div className="font-medium truncate">
-              {item.source === "manual" ? item.name : item.qualified_name}
+              <button type="button" onClick={onOpen} className="text-left after:absolute after:inset-0 after:rounded-xl">
+                {item.source === "manual" ? item.name : item.qualified_name}
+              </button>
             </div>
             {item.technical_name ? (
               <div className="mt-0.5 text-xs font-mono text-muted-foreground truncate">
@@ -57,7 +52,7 @@ export function TableCard({
               <div className="mt-1 text-sm text-muted-foreground">Нет описания</div>
             )}
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Badge
               variant={piiWarn ? "outline" : "secondary"}
               className={
@@ -67,6 +62,7 @@ export function TableCard({
               {piiWarn ? `PII: ${item.pii_classification}` : "PII: нет"}
             </Badge>
             <Badge variant="secondary">Конфиденциальные данные: {item.contains_confidential_data ? "да" : "нет"}</Badge>
+            {item.object_id && <FavoriteButton id={item.object_id} name={item.name} />}
           </div>
         </div>
       </CardHeader>
