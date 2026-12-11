@@ -1,26 +1,25 @@
 import { NextResponse } from "next/server";
-import { account, authorizedAccount } from "@/lib/auth/session";
+import { account, sameOrigin } from "@/lib/auth/session";
 import { getObjectAdditional, saveObjectAdditional } from "@/lib/catalog/repository";
 
 type Context = { params: Promise<{ id: string }> };
 
-function objectResponse(result: unknown) {
-  return result ? NextResponse.json(result)
-    : NextResponse.json({ message: "Объект не найден" }, { status: 404 });
-}
-
 export async function GET(_request: Request, { params }: Context) {
-  const user = await account();
-  if (!user?.editor) return NextResponse.json({ message: "Требуются права редактора" }, { status: user ? 403 : 401 });
-  return objectResponse(await getObjectAdditional((await params).id));
+  const result = await getObjectAdditional((await params).id, await account());
+  return NextResponse.json(result ?? { message: "Объект не найден" }, {
+    status: result ? 200 : 404,
+    headers: { "Cache-Control": "private, no-store" },
+  });
 }
 
 export async function PATCH(request: Request, { params }: Context) {
-  const actor = await authorizedAccount(request, "editor");
-  if (actor instanceof NextResponse) return actor;
+  const actor = await account();
+  if (!actor) return NextResponse.json({ message: "Требуется вход" }, { status: 401 });
+  if (!sameOrigin(request)) return NextResponse.json({ message: "Доступ запрещён" }, { status: 403 });
   const body = await request.json().catch(() => null);
   if (typeof body?.markdown !== "string") {
     return NextResponse.json({ message: "Передайте Markdown в виде строки" }, { status: 400 });
   }
-  return objectResponse(await saveObjectAdditional((await params).id, body.markdown, actor));
+  const { status, body: result } = await saveObjectAdditional((await params).id, body.markdown, actor);
+  return NextResponse.json(result, { status });
 }

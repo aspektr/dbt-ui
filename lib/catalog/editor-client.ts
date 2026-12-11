@@ -108,7 +108,7 @@ export function deleteCatalogObject(id: string) {
 }
 
 export function getObjectAdditional(id: string) {
-  return request<{ markdown: string }>(`/catalog-api/objects/${encodeURIComponent(id)}/additional`, { cache: "no-store" });
+  return request<{ markdown: string; canEdit: boolean }>(`/catalog-api/objects/${encodeURIComponent(id)}/additional`, { cache: "no-store" });
 }
 
 export function saveObjectAdditional(id: string, markdown: string) {
