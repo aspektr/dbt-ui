@@ -8,8 +8,8 @@ import { withBasePath } from "@/lib/catalog/client";
 import type { DictionaryValue } from "@/lib/catalog/editor-types";
 import type { Review } from "@/lib/catalog/reviews";
 
-export function ReviewStatusForm({ review, options, description }: {
-  review: Review; options: DictionaryValue[]; description: string;
+export function ReviewStatusForm({ review, options, description, returnTo }: {
+  review: Review; options: DictionaryValue[]; description: string; returnTo: string;
 }) {
   const router = useRouter();
   const [status, setStatus] = useState("");
@@ -25,14 +25,14 @@ export function ReviewStatusForm({ review, options, description }: {
       });
       if (!response.ok) throw new Error((await response.json()).message);
       window.dispatchEvent(new Event("reviews-changed"));
-      router.push("/profile/reviews");
+      router.push(returnTo);
       router.refresh();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Не удалось изменить статус");
     } finally { setSaving(false); }
   }
   return <section className="mx-auto max-w-3xl space-y-4 p-6">
-    <Link href="/profile/reviews" className="underline">Объекты на ревью</Link>
+    <Link href={returnTo} className="underline">Объекты на ревью</Link>
     <h1 className="text-2xl font-semibold">{review.name}</h1><p>{description}</p>
     <p>Текущий статус · {review.status}</p>
     <label className="grid gap-1">Новый статус

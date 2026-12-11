@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useCallback, useRef, useEffect, useState } from "react";
+import { isLocalAdmin } from "@/lib/auth/local-admin";
 import { useReviewRefresh } from "@/hooks/use-review-refresh";
 import { CircleUserRound, ClipboardCheck } from "lucide-react";
 import Link from "next/link";
@@ -12,16 +13,17 @@ export const ProfileContext = createContext<{ user: Account | null; basePath: st
 export function ProfileProvider({ user, basePath, children }: { user: Account | null; basePath: string; children: React.ReactNode }) {
   const [reviewCount, setReviewCount] = useState<number | null>(null);
   const request = useRef<AbortController | null>(null);
+  const hasReviewQueue = isLocalAdmin(user) || Boolean(user?.verifiedEmail);
   const refresh = useCallback(async () => {
     request.current?.abort();
-    if (!user?.verifiedEmail) { setReviewCount(0); return; }
+    if (!hasReviewQueue) { setReviewCount(0); return; }
     const controller = new AbortController();
     request.current = controller;
     try {
       const result = await fetch(basePath + "/catalog-api/profile/reviews?count=1", { signal: controller.signal, cache: "no-store" });
       if (result.ok) setReviewCount((await result.json()).count);
     } catch { /* Keep the previous count until the next refresh. */ }
-  }, [user?.verifiedEmail, basePath]);
+  }, [user, hasReviewQueue, basePath]);
   useReviewRefresh(refresh);
   useEffect(() => () => request.current?.abort(), [refresh]);
   return <ProfileContext.Provider value={{ user, basePath, reviewCount }}>{children}</ProfileContext.Provider>;
