@@ -1,27 +1,29 @@
 import type postgres from "postgres";
 import type { Account } from "@/lib/auth/session";
 import { ensureDatabase, sql } from "@/lib/db";
+import { isLocalAdmin } from "@/lib/auth/local-admin";
 import { assignments } from "./object-access";
 import type { ReviewRole } from "./editor-types";
 
 export type Review = {
-  id: string; name: string; status: string; status_id: string; version: number;
-  category: "raw_status" | "status"; roles: ReviewRole[];
+  id: string; name: string; status: string | null; status_id: string | null; status_entered_at: string | null; version: number;
+  category: "raw_status" | "status" | null; roles: ReviewRole[];
 };
 
 function reviewObjects(user: Account) {
   const email = user.verifiedEmail?.trim().toLowerCase() || null;
   return sql`FROM catalog_objects o
-    JOIN dictionary_values status ON status.id = o.status_id
+    LEFT JOIN dictionary_values status ON status.id = o.status_id
     ${assignments}
     CROSS JOIN LATERAL (SELECT array_remove(ARRAY[
       CASE WHEN 'owner' = ANY(status.review_roles) AND lower(trim(owner.email)) = ${email} THEN 'owner' END,
       CASE WHEN 'steward' = ANY(status.review_roles) AND lower(trim(steward.email)) = ${email} THEN 'steward' END
     ], NULL) AS roles) matches
-    WHERE o.deleted_at IS NULL AND cardinality(matches.roles) > 0`;
+    WHERE o.deleted_at IS NULL AND (${isLocalAdmin(user)} OR cardinality(matches.roles) > 0)`;
 }
 
-const fields = sql`o.id, o.name, o.version, o.status_id, status.label AS status, status.category, matches.roles`;
+const fields = sql`o.id, o.name, o.version, o.status_id, to_char(o.status_entered_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS status_entered_at,
+  status.label AS status, status.category, matches.roles`;
 
 export async function reviewList(user: Account) {
   await ensureDatabase();

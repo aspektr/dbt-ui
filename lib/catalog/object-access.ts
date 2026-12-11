@@ -1,3 +1,4 @@
+import { isLocalAdmin } from "@/lib/auth/local-admin";
 import type { Account } from "@/lib/auth/session";
 import { sql } from "@/lib/db";
 
@@ -14,6 +15,5 @@ export function responsible(user: Account | null) {
 }
 
 export function canManageObjectContent(user: Account | null) {
-  const admin = user?.issuer === "local" && user.subject === "admin";
-  return sql`(${admin}::boolean OR ${responsible(user)})`;
+  return sql`(${isLocalAdmin(user)}::boolean OR ${responsible(user)})`;
 }

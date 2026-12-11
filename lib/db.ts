@@ -349,6 +349,31 @@ async function migrateDatabase() {
           (category IN ('status','raw_status') OR cardinality(review_roles) = 0))`;
       await tx`INSERT INTO catalog_migrations (name) VALUES ('status_review_roles_v1')`;
     }
+    if (!applied.has("status_entered_at_v1")) {
+      await tx`ALTER TABLE catalog_objects ADD COLUMN status_entered_at timestamptz`;
+      await tx`UPDATE catalog_objects SET status_entered_at = created_at WHERE version = 1`;
+      // Previous full-form edits did not record status. Only the latest audited
+      // object update can prove when the object entered its current status.
+      await tx`WITH latest AS (
+        SELECT DISTINCT ON (entity_id) entity_id, payload, created_at
+        FROM audit_log WHERE entity_type = 'catalog_object' AND action = 'update'
+        ORDER BY entity_id, created_at DESC, id DESC
+      ) UPDATE catalog_objects o SET status_entered_at = latest.created_at
+        FROM latest WHERE o.id = latest.entity_id AND latest.payload ? 'previous_status_id'
+          AND latest.payload->>'status_id' = o.status_id`;
+      await tx`CREATE FUNCTION track_object_status_entry() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+          IF TG_OP = 'INSERT' THEN
+            NEW.status_entered_at := NEW.created_at;
+          ELSIF NEW.status_id IS DISTINCT FROM OLD.status_id THEN
+            NEW.status_entered_at := clock_timestamp();
+          END IF;
+          RETURN NEW;
+        END $$`;
+      await tx`CREATE TRIGGER catalog_object_status_entry BEFORE INSERT OR UPDATE OF status_id
+        ON catalog_objects FOR EACH ROW EXECUTE FUNCTION track_object_status_entry()`;
+      await tx`INSERT INTO catalog_migrations (name) VALUES ('status_entered_at_v1')`;
+    }
     if (!applied.has("object_additional_markdown_v1")) {
       await tx`ALTER TABLE catalog_objects ADD COLUMN additional_markdown text NOT NULL DEFAULT ''`;
       await tx`INSERT INTO catalog_migrations (name) VALUES ('object_additional_markdown_v1')`;
