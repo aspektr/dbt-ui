@@ -50,7 +50,7 @@ export function ObjectSql({objectId}:{objectId:string}) {
       <label className="grid gap-1">Коннектор<select className={selectClass} value={draft.connector}
         onChange={e => change({connector:e.target.value,result:null})}><option value="">Выберите коннектор</option>
         {connectors.map(c => <option key={c.id} value={c.id}>{c.name} · {labels[c.kind]}</option>)}</select></label>
-      {!connectors.length && <Link className="underline" href="/profile#connectors">Добавить коннектор в профиле</Link>}
+      {!connectors.length && <Link className="underline" href="/profile/connectors">Добавить коннектор в профиле</Link>}
       {draft.connector && <>
         <label>Название запроса<Input value={draft.name} maxLength={120} onChange={e => change({name:e.target.value})}/></label>
         <Tabs value={tab} onValueChange={setTab}><TabsList><TabsTrigger value="code">Редактор SQL</TabsTrigger>
