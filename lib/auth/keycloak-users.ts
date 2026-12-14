@@ -1,8 +1,8 @@
 import { ensureDatabase, sql } from "@/lib/db";
 
-type RealmUser = { id: string; username: string; firstName?: string; lastName?: string; serviceAccountClientId?: string };
+type RealmUser = { id: string; username: string; email?: string; firstName?: string; lastName?: string; serviceAccountClientId?: string };
 export type UserPage = {
-  users: { username: string; name: string; lastLogin: string | null }[];
+  users: { username: string; name: string; email: string | null; lastLogin: string | null }[];
   next: number | null;
 };
 
@@ -39,7 +39,7 @@ export async function listKeycloakUsers(first: number): Promise<UserPage> {
     SELECT subject, last_login FROM keycloak_user_logins WHERE issuer = ${issuer}
     AND subject = ANY(${sql.array(users.map(user => user.id))}::text[])`;
   const dates = new Map(logins.map(row => [row.subject, row.last_login.toISOString()]));
-  return { users: users.map(user => ({ username: user.username,
+  return { users: users.map(user => ({ username: user.username, email: user.email?.trim() || null,
     name: [user.firstName, user.lastName].filter(Boolean).join(" "), lastLogin: dates.get(user.id) ?? null })),
     next: records.length > size ? first + size : null };
 }

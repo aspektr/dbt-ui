@@ -37,9 +37,10 @@ export function KeycloakUsers() {
       <Button onClick={() => setAttempt(value => value + 1)}>Повторить</Button></div>
       : !data ? <p role="status">Загрузка…</p> : <>
         {data.users.length ? <div className="overflow-x-auto"><table className="w-full text-left text-sm">
-          <thead><tr>{["Логин", "Имя", "Последний вход в DBT-UI"].map(label => <th className="p-2" key={label}>{label}</th>)}</tr></thead>
+          <thead><tr>{["Логин", "Электронная почта", "Имя", "Последний вход в DBT-UI"].map(label => <th className="p-2" key={label}>{label}</th>)}</tr></thead>
           <tbody>{data.users.map(user => <tr key={user.username} className="border-t">
-            <td className="p-2">{user.username}</td><td className="p-2">{user.name || "—"}</td>
+            <td className="p-2">{user.username}</td><td className="p-2">{user.email ?? "Не указана"}</td>
+            <td className="p-2">{user.name || "—"}</td>
             <td className="p-2">{user.lastLogin ? <time dateTime={user.lastLogin}>{new Date(user.lastLogin).toLocaleString("ru-RU")}</time> : "Нет данных"}</td>
           </tr>)}</tbody></table></div> : <p>Пользователи не найдены</p>}
         {(first > 0 || data.next !== null) && <nav aria-label="Страницы пользователей" className="flex gap-2">
