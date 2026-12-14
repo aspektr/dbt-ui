@@ -17,6 +17,8 @@ services:
       KEYCLOAK_ISSUER: ${KEYCLOAK_ISSUER:-}
       KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-}
       KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:-}
+      KEYCLOAK_DIRECTORY_CLIENT_ID: ${KEYCLOAK_DIRECTORY_CLIENT_ID:-}
+      KEYCLOAK_DIRECTORY_CLIENT_SECRET: ${KEYCLOAK_DIRECTORY_CLIENT_SECRET:-}
       KEYCLOAK_DEV_HTTP: ${KEYCLOAK_DEV_HTTP:-false}
       ONYX_WEBAPP_BASE_PATH: ${ONYX_WEBAPP_BASE_PATH:-}
       DASHBOARD_URL: ${DASHBOARD_URL:-}
@@ -26,6 +28,7 @@ services:
         condition: service_healthy
       dbt-validator:
         condition: service_healthy
+    networks: [default]
     ports:
       - "127.0.0.1:8003:3000"
 

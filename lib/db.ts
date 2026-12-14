@@ -415,6 +415,12 @@ async function migrateDatabase() {
       await tx`INSERT INTO sql_settings DEFAULT VALUES`;
       await tx`INSERT INTO catalog_migrations (name) VALUES ('sql_row_limit_v1')`;
     }
+    if (!applied.has("keycloak_user_logins_v1")) {
+      await tx`CREATE TABLE keycloak_user_logins (
+        issuer text NOT NULL, subject text NOT NULL, last_login timestamptz NOT NULL, PRIMARY KEY (issuer, subject)
+      )`;
+      await tx`INSERT INTO catalog_migrations (name) VALUES ('keycloak_user_logins_v1')`;
+    }
     if (!applied.has("dictionary_modes_v1")) {
       await tx`CREATE TABLE dictionary_modes (
         directory text PRIMARY KEY, frozen boolean NOT NULL DEFAULT false

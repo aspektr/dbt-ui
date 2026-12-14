@@ -1,0 +1,90 @@
+# Add to the application's Compose project with -f. The web image is built by the base project.
+services:
+  web:
+    environment:
+      KEYCLOAK_ISSUER: http://${KC_DEMO_HOST:?}:${KC_DEMO_PORT:?}/realms/${KC_DEMO_REALM:?}
+      KEYCLOAK_DEV_HTTP: "true"
+      KEYCLOAK_CLIENT_ID: ""
+      KEYCLOAK_CLIENT_SECRET: ""
+      KEYCLOAK_DIRECTORY_CLIENT_ID: ${KC_DIRECTORY_ID:?}
+      KEYCLOAK_DIRECTORY_CLIENT_SECRET: ${KC_DIRECTORY_SECRET:?}
+    networks:
+      kc_directory: {}
+
+  kc-private-web:
+    image: ${KC_WEB_IMAGE:?}
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGDATABASE: dbt_ui
+      PGUSER: dbt_ui
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+      SITE_URL: http://localhost:${KC_WEB_PORT:?}
+      KEYCLOAK_ISSUER: http://${KC_DEMO_HOST}:${KC_DEMO_PORT}/realms/${KC_DEMO_REALM}
+      KEYCLOAK_DEV_HTTP: "true"
+      KEYCLOAK_DISPLAY_NAME_ONLY: "true"
+      KEYCLOAK_CLIENT_ID: dbt-ui
+      KEYCLOAK_CLIENT_SECRET: ${KC_LOGIN_SECRET:?}
+    ports:
+      - "127.0.0.1:${KC_WEB_PORT}:3000"
+    networks: [kc_catalog, kc_directory]
+
+  kc-store:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: ${KC_DB_SECRET:?}
+    volumes:
+      - kc_data:/var/lib/postgresql/data
+    networks: [kc_storage]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  kc-demo:
+    image: quay.io/keycloak/keycloak:26.6.3
+    restart: unless-stopped
+    command: ["start", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_CACHE: local
+      KC_DB_URL: jdbc:postgresql://kc-store/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KC_DB_SECRET}
+      KC_HTTP_ENABLED: "true"
+      KC_HTTP_PORT: ${KC_DEMO_PORT}
+      KC_HOSTNAME: http://${KC_DEMO_HOST}:${KC_DEMO_PORT}
+      IMPORT_REALM: ${KC_DEMO_REALM}
+      IMPORT_CALLBACK: http://localhost:${KC_WEB_PORT}/auth/callback
+      IMPORT_LOGIN_SECRET: ${KC_LOGIN_SECRET}
+      IMPORT_DIRECTORY_ID: ${KC_DIRECTORY_ID}
+      IMPORT_DIRECTORY_SECRET: ${KC_DIRECTORY_SECRET}
+      IMPORT_READER: ${KC_DEMO_READER:?}
+      IMPORT_EDITOR: ${KC_DEMO_EDITOR:?}
+      IMPORT_READER_PASSWORD: ${KC_READER_PASSWORD:?}
+      IMPORT_EDITOR_PASSWORD: ${KC_EDITOR_PASSWORD:?}
+    volumes:
+      - ./deploy/keycloak/private-realm.json:/opt/keycloak/data/import/${KC_DEMO_REALM}-realm.json:ro
+    depends_on:
+      kc-store:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${KC_DEMO_PORT}:${KC_DEMO_PORT}"
+    networks:
+      kc_directory:
+        aliases: ["${KC_DEMO_HOST}"]
+      kc_storage: {}
+
+networks:
+  kc_catalog:
+    external: true
+    name: ${KC_CATALOG_NETWORK:?}
+  kc_directory: {}
+  kc_storage:
+    internal: true
+volumes:
+  kc_data: {}

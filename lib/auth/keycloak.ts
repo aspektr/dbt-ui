@@ -55,9 +55,13 @@ export async function finishLogin(search: string) {
   const roles = resources?.[config.clientMetadata().client_id]?.roles;
   const lifetime = Math.min(claims.exp - Math.floor(Date.now() / 1000), 8 * 3600);
   if (lifetime <= 0) throw new Error("Expired identity");
+  // The private demo uses display names in catalog authorship, keeping realm logins private.
+  const name = process.env.KEYCLOAK_DISPLAY_NAME_ONLY === "true"
+    ? (typeof claims.name === "string" && claims.name.trim() || "Пользователь каталога")
+    : (typeof claims.preferred_username === "string" ? claims.preferred_username : claims.sub);
   await startSession({
     issuer: claims.iss, subject: claims.sub,
-    name: typeof claims.preferred_username === "string" ? claims.preferred_username : claims.sub,
+    name,
     verifiedEmail: claims.email_verified === true && typeof claims.email === "string" ? claims.email.trim() : null,
     editor: Array.isArray(roles) && roles.includes("catalog-editor"),
   }, lifetime);
