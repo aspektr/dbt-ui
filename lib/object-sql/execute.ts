@@ -26,23 +26,34 @@ async function json(response: Response) {
   return JSON.parse(Buffer.concat(chunks).toString("utf8"));
 }
 
-export async function execute(connector: Connector & {secret:string}, statement: string, limit: number) {
+function connectorPassword(connector: Connector & {secret:string}) {
   const endpoints = (process.env.SQL_CONNECTOR_ENDPOINTS || "").split(",").map(s => s.trim().replace(/\/$/, ""));
   if (!endpoints.includes(connector.endpoint)) throw new InputError("Администратору нужно разрешить адрес в SQL_CONNECTOR_ENDPOINTS.");
-  const password = decrypt(connector.secret);
+  return decrypt(connector.secret);
+}
+
+export async function withOracleConnection<T>(connector: Connector & {secret:string}, run: (connection: oracle.Connection) => Promise<T>) {
+  const password = connectorPassword(connector);
+  const connection = await oracle.getConnection({user:connector.username,password,
+    connectString:connector.endpoint + "?connect_timeout=10&retry_count=0"});
+  try {
+    connection.callTimeout = 30000;
+    return await run(connection);
+  } finally { await connection.close(); }
+}
+
+export async function execute(connector: Connector & {secret:string}, statement: string, limit: number) {
   if (connector.kind === "oracle") {
-    const connection = await oracle.getConnection({user:connector.username,password,
-      connectString:connector.endpoint + "?connect_timeout=10&retry_count=0"});
-    try {
-      connection.callTimeout = 30000;
+    return withOracleConnection(connector, async connection => {
       const info = await connection.getStatementInfo(statement);
       if (info.statementType !== oracle.STMT_TYPE_SELECT) throw new InputError("Ожидается SELECT.");
       const data = await connection.execute<unknown[]>(statement, [], {maxRows:limit+1, fetchTypeHandler: meta =>
         (meta.dbType === oracle.DB_TYPE_CLOB || meta.dbType === oracle.DB_TYPE_NCLOB) ? {type:oracle.STRING} : undefined});
       return result((data.metaData || []).map(c => c.name), data.rows || [], limit);
-    } finally { await connection.close(); }
+    });
   }
 
+  const password = connectorPassword(connector);
   const headers = {Authorization:"Basic " + Buffer.from(connector.username + ":" + password).toString("base64")};
   const signal = AbortSignal.timeout(45000);
   if (connector.kind === "clickhouse") {

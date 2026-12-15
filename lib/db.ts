@@ -447,6 +447,13 @@ async function migrateDatabase() {
         WHERE reference ? 'schedule' OR reference ? 'ready_time'`;
       await tx`INSERT INTO catalog_migrations (name) VALUES ('reference_timezones_v1')`;
     }
+    if (!applied.has("object_field_mapping_v1")) {
+      await tx`CREATE TABLE object_field_mappings (
+        object_id text PRIMARY KEY REFERENCES catalog_objects(id) ON DELETE CASCADE,
+        version uuid NOT NULL, mapping jsonb
+      )`;
+      await tx`INSERT INTO catalog_migrations (name) VALUES ('object_field_mapping_v1')`;
+    }
     if (!applied.has("object_favorites_v1")) {
       await tx`CREATE TABLE object_favorites (
         issuer text NOT NULL, subject text NOT NULL,
