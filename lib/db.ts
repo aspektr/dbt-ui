@@ -433,6 +433,20 @@ async function migrateDatabase() {
       await tx`ALTER TABLE catalog_objects ADD COLUMN reference jsonb`;
       await tx`INSERT INTO catalog_migrations (name) VALUES ('object_reference_v1')`;
     }
+    if (!applied.has("reference_timezones_v1")) {
+      const upgradingReferences = applied.has("object_reference_v1");
+      await tx`CREATE TABLE reference_timezone_settings (
+        singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+        schedule_timezone text NOT NULL, ready_timezone text NOT NULL
+      )`;
+      await tx`INSERT INTO reference_timezone_settings (schedule_timezone, ready_timezone)
+        VALUES (${upgradingReferences ? "Europe/Moscow" : "UTC"}, ${upgradingReferences ? "Asia/Almaty" : "UTC"})`;
+      await tx`UPDATE catalog_objects SET reference = reference
+        || CASE WHEN reference ? 'schedule' THEN '{"schedule_timezone":"Europe/Moscow"}'::jsonb ELSE '{}'::jsonb END
+        || CASE WHEN reference ? 'ready_time' THEN '{"ready_timezone":"Asia/Almaty"}'::jsonb ELSE '{}'::jsonb END
+        WHERE reference ? 'schedule' OR reference ? 'ready_time'`;
+      await tx`INSERT INTO catalog_migrations (name) VALUES ('reference_timezones_v1')`;
+    }
     if (!applied.has("object_favorites_v1")) {
       await tx`CREATE TABLE object_favorites (
         issuer text NOT NULL, subject text NOT NULL,
