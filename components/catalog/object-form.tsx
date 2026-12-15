@@ -12,6 +12,8 @@ import { EMPTY, EMPTY_COLUMN } from "@/lib/catalog/object-defaults";
 import { YamlImport } from "./yaml-import";
 import { ObjectAdditionalPanel } from "./object-additional-panel";
 import { ObjectFaqPanel } from "./object-faq-panel";
+import { ObjectFieldMapping } from "./object-field-mapping";
+import { mergeMapping } from "@/lib/catalog/field-mapping";
 import { ObjectSql } from "./object-sql";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AppHeader } from "@/components/catalog/app-header";
@@ -156,6 +158,9 @@ function DictionaryChecks({
 
 export function ObjectForm({ objectId, reviewVersion, reviewReturn }: { objectId?: string; reviewVersion?: number; reviewReturn?: string }) {
   const router = useRouter();
+  const [tab, setTab] = useState("edit");
+  const [mappingOpened, setMappingOpened] = useState(false);
+  const [transferMessage, setTransferMessage] = useState("");
   const [importDirty, setImportDirty] = useState(false);
   const [audit, setAudit] = useState<ObjectAudit | null>(null);
   const [form, setForm] = useState<CatalogObjectInput>(EMPTY);
@@ -512,16 +517,31 @@ export function ObjectForm({ objectId, reviewVersion, reviewReturn }: { objectId
         {error && <Alert variant="destructive"><AlertTitle>Ошибка</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
         {objectId && audit && <ObjectAuditText audit={audit} />}
         {objectId ? (
-          <Tabs defaultValue="edit" className="gap-6">
+          <Tabs value={tab} onValueChange={value => {
+            setTab(value);
+            if (value === "mapping") setMappingOpened(true);
+          }} className="gap-6">
             <TabsList aria-label="Вид карточки объекта" className="h-auto max-w-full flex-wrap">
               <TabsTrigger value="edit">Редактирование</TabsTrigger>
+              <TabsTrigger value="mapping">Маппинг полей</TabsTrigger>
               <TabsTrigger value="reference">Референс</TabsTrigger>
               <TabsTrigger value="sql">SQL</TabsTrigger>
               <TabsTrigger value="faq">FAQ</TabsTrigger>
               <TabsTrigger value="additional">Дополнительно</TabsTrigger>
             </TabsList>
             <TabsContent value="edit" forceMount className="space-y-6 text-base data-[state=inactive]:hidden">
+              {transferMessage && <p role="status">{transferMessage}</p>}
               {fields}
+            </TabsContent>
+            <TabsContent value="mapping" forceMount className="min-w-0 data-[state=inactive]:hidden">
+              {mappingOpened && dictionaries && <ObjectFieldMapping key={objectId} objectId={objectId}
+                initialSchema={raw ? form.source_schema ?? "" : ""} initialTable={raw ? form.source_object ?? "" : ""}
+                types={dictionaries.data_type} onTransfer={rows => {
+                  const result = mergeMapping(form.columns, rows);
+                  update("columns", result.columns);
+                  setTransferMessage(`Добавлено колонок: ${result.added}. Обновлено: ${result.updated}. Сохраните объект, чтобы применить изменения.`);
+                  setTab("edit");
+                }} />}
             </TabsContent>
             <TabsContent value="reference" className="space-y-6">
               {dictionaries && referenceDefaults && <ReferenceFields defaults={referenceDefaults} dictionaries={dictionaries} value={form.reference ?? {}}
