@@ -1,3 +1,4 @@
+import { normalizeReference, type ObjectReference } from "./reference";
 import { checkDirectoryWrite } from "./dictionary-modes-repository";
 import { checkReview } from "./reviews";
 import { assignments, canManageObjectContent } from "./object-access";
@@ -35,6 +36,7 @@ function asDictionary(row: Row): DictionaryValue {
     category: String(row.category) as DictionaryCategory,
     code: String(row.code),
     label: String(row.label),
+    ...(row.category === "department" ? { database_name: row.database_name == null ? null : String(row.database_name) } : {}),
     ...(isStatus(row.category) ? { is_final: Boolean(row.is_final), review_roles: row.review_roles as DictionaryValue["review_roles"] } : {}),
     ...(dictionaryHasEmail(row.category) ? { email: row.email ? String(row.email) : null } : {}),
     ...(row.category === "layer" ? { registration_form: row.registration_form as DictionaryValue["registration_form"] } : {}),
@@ -69,6 +71,12 @@ function reviewRoles(category: unknown, roles: DictionaryValue["review_roles"]) 
   return [...new Set(roles)];
 }
 
+function databaseName(category: unknown, value: unknown) {
+  if (value == null) return null;
+  if (category !== "department" || typeof value !== "string") throw new Error("Некорректное наименование БД");
+  return value.trim() || null;
+}
+
 function validateContactEmail(value: unknown) {
   const email = typeof value === "string" ? value.trim() : "";
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -81,6 +89,7 @@ export async function createDictionaryValue(input: {
   category: DictionaryCategory;
   code: string;
   label: string;
+  database_name?: string | null;
   email?: string | null;
   owner_type?: OwnerType;
   registration_form?: DictionaryValue["registration_form"];
@@ -104,9 +113,9 @@ export async function createDictionaryValue(input: {
     }
     const ownerType = input.owner_type ?? (input.category === "owner" ? "object" : null);
     const [row] = await tx`
-      INSERT INTO dictionary_values (id, category, code, label, email, registration_form, owner_id, owner_type, is_final, review_roles, sort_order)
+      INSERT INTO dictionary_values (id, category, code, label, database_name, email, registration_form, owner_id, owner_type, is_final, review_roles, sort_order)
       VALUES (
-        ${randomUUID()}, ${input.category}, ${code}, ${label}, ${email}, ${input.registration_form ?? null},
+        ${randomUUID()}, ${input.category}, ${code}, ${label}, ${databaseName(input.category, input.database_name)}, ${email}, ${input.registration_form ?? null},
         ${input.owner_id ?? null}, ${ownerType}, ${finalFlag(input.category, input.is_final) ?? false}, ${tx.array(reviewRoles(input.category, input.review_roles))}::text[],
         COALESCE((SELECT max(sort_order) + 10 FROM dictionary_values WHERE category = ${input.category}), 10)
       )
@@ -155,7 +164,8 @@ export async function updateDictionaryValue(
       : Number(existing.sort_order);
     const [row] = await tx`
       UPDATE dictionary_values
-      SET registration_form = ${input.registration_form === undefined ? existing.registration_form : input.registration_form},
+      SET database_name = ${input.database_name === undefined ? existing.database_name : databaseName(existing.category, input.database_name)},
+          registration_form = ${input.registration_form === undefined ? existing.registration_form : input.registration_form},
           is_final = ${finalFlag(existing.category, input.is_final) ?? existing.is_final},
           review_roles = ${input.review_roles === undefined ? tx`review_roles` : tx`${tx.array(reviewRoles(existing.category, input.review_roles))}::text[]`},
           owner_id = ${ownerId},
@@ -332,7 +342,7 @@ async function validateRowCountPeriod(
 
 async function validateDictionarySelection(
   tx: postgres.TransactionSql,
-  category: "tech_user" | "criticality",
+  category: "tech_user" | "criticality" | "department" | "load_mode" | "data_type",
   valueId: string | null | undefined,
   existingId: string | null = null,
 ) {
@@ -347,6 +357,15 @@ async function validateDictionarySelection(
     FOR SHARE
   `;
   if (!value) throw new Error(`invalid_${category}`);
+}
+
+async function validatedReference(tx: postgres.TransactionSql, value: unknown, previous?: ObjectReference) {
+  const reference = normalizeReference(value);
+  if (!reference) return null;
+  await validateDictionarySelection(tx, "department", reference.department_id, previous?.department_id);
+  await validateDictionarySelection(tx, "load_mode", reference.load_mode_id, previous?.load_mode_id);
+  await validateDictionarySelection(tx, "data_type", reference.data_type_id, previous?.data_type_id);
+  return reference;
 }
 
 async function resolveColumnTypes(
@@ -477,6 +496,7 @@ export async function createCatalogObject(rawInput: CatalogObjectInput, actor: A
   const input = normalizeInput(rawInput);
   const id = randomUUID();
   await sql.begin(async (tx) => {
+    const reference = await validatedReference(tx, input.reference);
     await prepareRegistration(tx, input);
     await validateRowCountPeriod(tx, input.row_count_period_id);
     await validateDictionarySelection(tx, "tech_user", input.tech_user_id);
@@ -487,7 +507,7 @@ export async function createCatalogObject(rawInput: CatalogObjectInput, actor: A
         id, name, technical_name, description, row_count_bucket_id, row_count_period_id,
         steward_id, owner_id, layer_id, environment_id, department_id, domain_id,
         source_system_id, source_name, source_schema, source_object, load_mode,
-        status_id, contains_pii, contains_confidential_data, tech_user_id, criticality_id, created_by, updated_by
+        status_id, contains_pii, contains_confidential_data, tech_user_id, criticality_id, reference, created_by, updated_by
       ) VALUES (
         ${id}, ${input.name}, ${input.technical_name}, ${input.description},
         ${input.row_count_bucket_id}, ${input.row_count_period_id ?? null}, ${input.steward_id}, ${input.owner_id}, ${input.layer_id},
@@ -495,7 +515,7 @@ export async function createCatalogObject(rawInput: CatalogObjectInput, actor: A
         ${input.source_system_id ?? null}, ${input.source_name?.trim() ?? null}, ${input.source_schema?.trim() ?? null}, ${input.source_object?.trim() ?? null}, ${input.load_mode ?? null},
         ${input.status_id},
         ${input.contains_pii}, ${input.contains_confidential_data ?? false}, ${input.tech_user_id ?? null}, ${input.criticality_id ?? null},
-        ${actorSnapshot(actor)}, ${actorSnapshot(actor)}
+        ${reference ? tx.json(reference) : null}, ${actorSnapshot(actor)}, ${actorSnapshot(actor)}
       )
     `;
     await writeChildren(tx, id, input);
@@ -524,11 +544,11 @@ export async function copyCatalogObject(sourceId: string, name: string, technica
       id, name, technical_name, description, row_count_bucket_id, row_count_period_id, steward_id, owner_id,
       layer_id, environment_id, department_id, domain_id, source_system_id, source_name, source_schema,
       source_object, load_mode, status_id, contains_pii, contains_confidential_data, tech_user_id, criticality_id,
-      created_by, updated_by)
+      reference, created_by, updated_by)
       SELECT ${id}, ${name}, ${technicalName}, description, row_count_bucket_id, row_count_period_id, steward_id, owner_id,
         layer_id, environment_id, department_id, domain_id, source_system_id, source_name, source_schema,
         source_object, load_mode, status_id, contains_pii, contains_confidential_data, tech_user_id, criticality_id,
-        ${actorSnapshot(actor)}, ${actorSnapshot(actor)}
+        reference, ${actorSnapshot(actor)}, ${actorSnapshot(actor)}
       FROM catalog_objects WHERE id = ${sourceId} AND deleted_at IS NULL RETURNING id`;
     if (!copy) return { status: 404, body: { message: "Исходный объект не найден" } };
 
@@ -558,11 +578,13 @@ export async function updateCatalogObject(id: string, rawInput: CatalogObjectInp
   const input = normalizeInput(rawInput);
   await sql.begin(async (tx) => {
     const [existing] = await tx`
-      SELECT row_count_period_id, tech_user_id, criticality_id, layer_id, source_system_id, status_id, owner_id, load_mode FROM catalog_objects
+      SELECT row_count_period_id, tech_user_id, criticality_id, layer_id, source_system_id, status_id, owner_id, load_mode, reference FROM catalog_objects
       WHERE id = ${id} AND deleted_at IS NULL FOR UPDATE
     `;
     if (!existing) throw new Error("not_found");
     if (reviewVersion !== undefined) await checkReview(tx, id, actor, reviewVersion);
+    const reference = await validatedReference(tx, input.reference, existing.reference);
+    const storedReference = reference ? tx.json(reference) : null;
     await prepareRegistration(tx, input, existing);
     await validateRowCountPeriod(tx, input.row_count_period_id, existing.row_count_period_id);
     await validateDictionarySelection(tx, "tech_user", input.tech_user_id, existing.tech_user_id);
@@ -570,6 +592,7 @@ export async function updateCatalogObject(id: string, rawInput: CatalogObjectInp
     await resolveColumnTypes(tx, input.columns, id, Boolean(input.source_system_id));
     const result = await tx`
       UPDATE catalog_objects SET
+        reference = ${input.reference === undefined ? tx`reference` : storedReference},
         source_system_id = ${input.source_system_id ?? null},
         source_name = ${input.source_name?.trim() ?? null},
         source_schema = ${input.source_schema?.trim() ?? null},
@@ -716,6 +739,9 @@ export async function listCatalogObjects(): Promise<CatalogObjectRecord[]> {
     }
     return {
       id: objectId,
+      reference: object.reference ?? null,
+      reference_values: [object.reference?.department_id, object.reference?.load_mode_id, object.reference?.data_type_id]
+        .map(id => dictionaryMap.get(id)).filter((value): value is DictionaryValue => !!value),
       source_system_id: object.source_system_id ?? null,
       source_name: object.source_name ?? null,
       source_schema: object.source_schema ?? null,

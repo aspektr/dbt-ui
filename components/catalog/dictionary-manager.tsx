@@ -57,6 +57,7 @@ export function DictionaryManager() {
   const readOnly = !isLocalAdmin(user) && (!modes || !!modes[section]);
   const [data, setData] = useState<DictionaryMap | null>(null);
   const [reviewSettings, setReviewSettings] = useState<StatusSettings>({});
+  const [databaseName, setDatabaseName] = useState("");
   const [email, setEmail] = useState("");
   const [assignment, setAssignment] = useState("");
   const [code, setCode] = useState("");
@@ -123,8 +124,9 @@ export function DictionaryManager() {
     setSaving(true);
     setError(null);
     try {
-      await addDictionaryValue({ category, code, label, ...assignmentFields(assignment), ...(isStatus(category) ? reviewSettings : {}), ...(hasEmail ? { email } : {}) });
+      await addDictionaryValue({ category, code, label, ...assignmentFields(assignment), ...(category === "department" ? { database_name: databaseName } : {}), ...(isStatus(category) ? reviewSettings : {}), ...(hasEmail ? { email } : {}) });
       setReviewSettings({});
+      setDatabaseName("");
       setEmail("");
       setAssignment("");
       setCode("");
@@ -151,6 +153,7 @@ export function DictionaryManager() {
               onValueChange={(value) => {
                 setSection(value as DirectoryKey);
                 setReviewSettings({});
+                setDatabaseName("");
                 setEmail("");
                 setAssignment("");
                 setCode("");
@@ -176,6 +179,9 @@ export function DictionaryManager() {
               <CardContent className="grid gap-3 md:grid-cols-[1fr_1fr_auto] md:items-end">
                 <div className="space-y-2"><Label htmlFor="code">Code</Label><Input id="code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="customer_domain" /></div>
                 <div className="space-y-2"><Label htmlFor="label">Название</Label><Input id="label" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Клиенты" /></div>
+                {category === "department" && <label className="grid gap-2 text-sm">Наименование БД
+                  <Input value={databaseName} placeholder="Сервис Oracle, например DWH_PROD" onChange={event => setDatabaseName(event.target.value)} />
+                </label>}
                 {hasEmail && <div className="space-y-2"><Label htmlFor="email">Электронная почта</Label><Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></div>}
                 {isStatus(category) && <ReviewSettings roles={reviewSettings.review_roles ?? []} final={!!reviewSettings.is_final}
                   change={patch => setReviewSettings(current => ({ ...current, ...patch }))} disabled={saving} />}
@@ -190,6 +196,13 @@ export function DictionaryManager() {
                   <div key={item.id} className="grid gap-3 rounded-lg border border-border p-3 md:grid-cols-[1fr_1fr_auto] md:items-center">
                     <div><div className="font-medium">{item.label}</div><div className="text-xs text-muted-foreground">{item.code}{item.is_system ? " · системное" : ""}</div></div>
                     <Input disabled={ownerRequired && !item.owner_id} defaultValue={item.label} onBlur={async (e) => { if (e.target.value.trim() !== item.label) { await saveField(item.id, { label: e.target.value }); } }} />
+                    {category === "department" && <label className="grid gap-2 text-sm">Наименование БД
+                      <Input key={item.database_name ?? ""} defaultValue={item.database_name ?? ""} placeholder="Сервис Oracle, например DWH_PROD"
+                        onBlur={event => {
+                          const value = event.target.value.trim() || null;
+                          if (value !== item.database_name) void saveField(item.id, { database_name: value });
+                        }} />
+                    </label>}
                     {assignmentSelect(item.owner_type ?? item.registration_form ?? item.owner_id ?? "", async value => {
                       try {
                         await patchDictionaryValue(item.id, assignmentFields(value));

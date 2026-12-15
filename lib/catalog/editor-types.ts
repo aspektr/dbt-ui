@@ -1,3 +1,5 @@
+import type { ObjectReference } from "./reference";
+
 export const DICTIONARY_CATEGORIES = [
   "row_count_bucket",
   "row_count_period",
@@ -42,6 +44,7 @@ export type DictionaryValue = {
   category: DictionaryCategory;
   code: string;
   label: string;
+  database_name?: string | null;
   registration_form?: RegistrationForm | null;
   is_final?: boolean;
   review_roles?: ReviewRole[];
@@ -119,6 +122,7 @@ export type ConsumerDirectoryValue = {
 };
 
 export type CatalogObjectInput = {
+  reference?: ObjectReference | null;
   source_system_id?: string | null;
   source_object?: string | null;
   source_name?: string | null;
@@ -166,6 +170,7 @@ export type CatalogObjectRecord = ObjectAudit & Omit<CatalogObjectInput, "column
   criticality_id: string | null;
   id: string;
   version: number;
+  reference_values: DictionaryValue[];
   dictionaries: Partial<Record<DictionaryCategory, DictionaryValue>>;
   entities: DictionaryValue[];
   processes: DictionaryValue[];
