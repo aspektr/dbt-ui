@@ -359,13 +359,13 @@ async function validateDictionarySelection(
   if (!value) throw new Error(`invalid_${category}`);
 }
 
-async function referenceValue(tx: postgres.TransactionSql, value: unknown, previous?: ObjectReference) {
+async function validatedReference(tx: postgres.TransactionSql, value: unknown, previous?: ObjectReference) {
   const reference = normalizeReference(value);
   if (!reference) return null;
   await validateDictionarySelection(tx, "department", reference.department_id, previous?.department_id);
   await validateDictionarySelection(tx, "load_mode", reference.load_mode_id, previous?.load_mode_id);
   await validateDictionarySelection(tx, "data_type", reference.data_type_id, previous?.data_type_id);
-  return tx.json(asJson(reference));
+  return reference;
 }
 
 async function resolveColumnTypes(
@@ -496,6 +496,7 @@ export async function createCatalogObject(rawInput: CatalogObjectInput, actor: A
   const input = normalizeInput(rawInput);
   const id = randomUUID();
   await sql.begin(async (tx) => {
+    const reference = await validatedReference(tx, input.reference);
     await prepareRegistration(tx, input);
     await validateRowCountPeriod(tx, input.row_count_period_id);
     await validateDictionarySelection(tx, "tech_user", input.tech_user_id);
@@ -514,7 +515,7 @@ export async function createCatalogObject(rawInput: CatalogObjectInput, actor: A
         ${input.source_system_id ?? null}, ${input.source_name?.trim() ?? null}, ${input.source_schema?.trim() ?? null}, ${input.source_object?.trim() ?? null}, ${input.load_mode ?? null},
         ${input.status_id},
         ${input.contains_pii}, ${input.contains_confidential_data ?? false}, ${input.tech_user_id ?? null}, ${input.criticality_id ?? null},
-        ${await referenceValue(tx, input.reference)}, ${actorSnapshot(actor)}, ${actorSnapshot(actor)}
+        ${reference ? tx.json(reference) : null}, ${actorSnapshot(actor)}, ${actorSnapshot(actor)}
       )
     `;
     await writeChildren(tx, id, input);
@@ -582,6 +583,8 @@ export async function updateCatalogObject(id: string, rawInput: CatalogObjectInp
     `;
     if (!existing) throw new Error("not_found");
     if (reviewVersion !== undefined) await checkReview(tx, id, actor, reviewVersion);
+    const reference = await validatedReference(tx, input.reference, existing.reference);
+    const storedReference = reference ? tx.json(reference) : null;
     await prepareRegistration(tx, input, existing);
     await validateRowCountPeriod(tx, input.row_count_period_id, existing.row_count_period_id);
     await validateDictionarySelection(tx, "tech_user", input.tech_user_id, existing.tech_user_id);
@@ -589,7 +592,7 @@ export async function updateCatalogObject(id: string, rawInput: CatalogObjectInp
     await resolveColumnTypes(tx, input.columns, id, Boolean(input.source_system_id));
     const result = await tx`
       UPDATE catalog_objects SET
-        reference = ${input.reference === undefined ? tx`reference` : await referenceValue(tx, input.reference, existing.reference)},
+        reference = ${input.reference === undefined ? tx`reference` : storedReference},
         source_system_id = ${input.source_system_id ?? null},
         source_name = ${input.source_name?.trim() ?? null},
         source_schema = ${input.source_schema?.trim() ?? null},
