@@ -9,7 +9,7 @@ import type { ReferenceTimezones } from "@/lib/catalog/reference-timezones";
 export function TimezoneField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
   const list = useId();
   const [zones, setZones] = useState<string[]>([]);
-  return <label className="grid gap-2 text-sm font-medium">{label}
+  return <label className="grid gap-2 text-sm leading-none font-medium">{label}
     <Input list={list} value={value} autoComplete="off" placeholder="Europe/Berlin"
       onFocus={() => { if (!zones.length) setZones(["UTC", ...Intl.supportedValuesOf("timeZone")]); }}
       onChange={event => onChange(event.target.value)} />

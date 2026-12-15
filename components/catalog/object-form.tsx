@@ -110,15 +110,17 @@ function ReferenceFields({ value, dictionaries, defaults, onChange }: {
       </div>
       {field("object_name", "Наименование объекта в БД", "Укажите схему и имя таблицы или представления, например SALES.ORDERS.")}
       {select("load_mode_id", "load_mode", "Режим загрузки")}
-      <div className="space-y-3">{field("schedule", "Периодичность загрузки", "Cron из пяти полей. Например, 0 6 * * * — ежедневно в 06:00 в выбранном поясе.")}
+      {field("partition_by", "Партицирование", "Например, months(create_date) группирует данные по месяцу создания.")}
+      <div className="grid items-start gap-3 md:col-span-2 md:grid-cols-2 md:gap-5">
+        {field("schedule", "Периодичность загрузки", "Cron из пяти полей. Например, 0 6 * * * — ежедневно в 06:00 в выбранном поясе.")}
         <TimezoneField label="Часовой пояс загрузки" value={value.schedule_timezone ?? defaults.schedule_timezone}
           onChange={schedule_timezone => onChange({ ...value, schedule_timezone })} />
       </div>
-      <div className="space-y-3">{field("ready_time", "Время готовности источника", "Укажите местное время в формате ЧЧ:ММ.", "time")}
+      <div className="grid items-start gap-3 md:col-span-2 md:grid-cols-2 md:gap-5">
+        {field("ready_time", "Время готовности источника", "Укажите местное время в формате ЧЧ:ММ.", "time")}
         <TimezoneField label="Часовой пояс готовности" value={value.ready_timezone ?? defaults.ready_timezone}
           onChange={ready_timezone => onChange({ ...value, ready_timezone })} />
       </div>
-      {field("partition_by", "Партицирование", "Например, months(create_date) группирует данные по месяцу создания.")}
       {field("increment_column", "Поле для инкремента", "Колонка для отбора новых или изменённых строк, например UPDATED_AT.")}
       {select("data_type_id", "data_type", "Тип поля инкремента")}
       {field("sort_keys", "Ключи сортировки", "Перечислите колонки через запятую в порядке сортировки, например CUSTOMER_ID, CREATE_DATE.")}
