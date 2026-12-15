@@ -37,6 +37,7 @@ function asDictionary(row: Row): DictionaryValue {
     category: String(row.category) as DictionaryCategory,
     code: String(row.code),
     label: String(row.label),
+    ...(row.category === "column_type" ? { color: row.color == null ? null : String(row.color) } : {}),
     ...(row.category === "department" ? { database_name: row.database_name == null ? null : String(row.database_name) } : {}),
     ...(isStatus(row.category) ? { is_final: Boolean(row.is_final), review_roles: row.review_roles as DictionaryValue["review_roles"] } : {}),
     ...(dictionaryHasEmail(row.category) ? { email: row.email ? String(row.email) : null } : {}),
@@ -72,6 +73,13 @@ function reviewRoles(category: unknown, roles: DictionaryValue["review_roles"]) 
   return [...new Set(roles)];
 }
 
+function columnTypeColor(category: unknown, value: unknown) {
+  if (value == null) return null;
+  if (category !== "column_type" || typeof value !== "string" || !/^#[0-9a-f]{6}$/i.test(value))
+    throw new Error("Цвет типа колонки должен иметь формат #RRGGBB");
+  return value.toUpperCase();
+}
+
 function databaseName(category: unknown, value: unknown) {
   if (value == null) return null;
   if (category !== "department" || typeof value !== "string") throw new Error("Некорректное наименование БД");
@@ -90,6 +98,7 @@ export async function createDictionaryValue(input: {
   category: DictionaryCategory;
   code: string;
   label: string;
+  color?: string | null;
   database_name?: string | null;
   email?: string | null;
   owner_type?: OwnerType;
@@ -114,9 +123,9 @@ export async function createDictionaryValue(input: {
     }
     const ownerType = input.owner_type ?? (input.category === "owner" ? "object" : null);
     const [row] = await tx`
-      INSERT INTO dictionary_values (id, category, code, label, database_name, email, registration_form, owner_id, owner_type, is_final, review_roles, sort_order)
+      INSERT INTO dictionary_values (id, category, code, label, color, database_name, email, registration_form, owner_id, owner_type, is_final, review_roles, sort_order)
       VALUES (
-        ${randomUUID()}, ${input.category}, ${code}, ${label}, ${databaseName(input.category, input.database_name)}, ${email}, ${input.registration_form ?? null},
+        ${randomUUID()}, ${input.category}, ${code}, ${label}, ${columnTypeColor(input.category, input.color)}, ${databaseName(input.category, input.database_name)}, ${email}, ${input.registration_form ?? null},
         ${input.owner_id ?? null}, ${ownerType}, ${finalFlag(input.category, input.is_final) ?? false}, ${tx.array(reviewRoles(input.category, input.review_roles))}::text[],
         COALESCE((SELECT max(sort_order) + 10 FROM dictionary_values WHERE category = ${input.category}), 10)
       )
@@ -165,7 +174,8 @@ export async function updateDictionaryValue(
       : Number(existing.sort_order);
     const [row] = await tx`
       UPDATE dictionary_values
-      SET database_name = ${input.database_name === undefined ? existing.database_name : databaseName(existing.category, input.database_name)},
+      SET color = ${input.color === undefined ? existing.color : columnTypeColor(existing.category, input.color)},
+          database_name = ${input.database_name === undefined ? existing.database_name : databaseName(existing.category, input.database_name)},
           registration_form = ${input.registration_form === undefined ? existing.registration_form : input.registration_form},
           is_final = ${finalFlag(existing.category, input.is_final) ?? existing.is_final},
           review_roles = ${input.review_roles === undefined ? tx`review_roles` : tx`${tx.array(reviewRoles(existing.category, input.review_roles))}::text[]`},

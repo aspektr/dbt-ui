@@ -44,6 +44,7 @@ export type DictionaryValue = {
   category: DictionaryCategory;
   code: string;
   label: string;
+  color?: string | null;
   database_name?: string | null;
   registration_form?: RegistrationForm | null;
   is_final?: boolean;

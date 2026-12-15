@@ -447,6 +447,11 @@ async function migrateDatabase() {
         WHERE reference ? 'schedule' OR reference ? 'ready_time'`;
       await tx`INSERT INTO catalog_migrations (name) VALUES ('reference_timezones_v1')`;
     }
+    if (!applied.has("column_type_color_v1")) {
+      await tx`ALTER TABLE dictionary_values ADD COLUMN color text
+        CHECK (color IS NULL OR (category = 'column_type' AND color ~ '^#[0-9A-F]{6}$'))`;
+      await tx`INSERT INTO catalog_migrations (name) VALUES ('column_type_color_v1')`;
+    }
     if (!applied.has("object_field_mapping_v1")) {
       await tx`CREATE TABLE object_field_mappings (
         object_id text PRIMARY KEY REFERENCES catalog_objects(id) ON DELETE CASCADE,

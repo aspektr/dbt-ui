@@ -33,7 +33,7 @@ export async function POST(req: Request) {
   const user = await authorizedAccount(req, "editor");
   if (user instanceof NextResponse) return user;
   try {
-    const body = (await req.json()) as { email?: string; category: DictionaryCategory; code: string; label: string };
+    const body = (await req.json()) as { color?: string | null; email?: string; category: DictionaryCategory; code: string; label: string };
     if (!DICTIONARY_CATEGORIES.includes(body.category)) {
       return NextResponse.json({ error: "invalid_category" }, { status: 400 });
     }
