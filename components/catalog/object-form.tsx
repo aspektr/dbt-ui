@@ -1,5 +1,6 @@
 "use client";
 
+import { ColumnsPanel } from "./columns-panel";
 import { FavoriteButton } from "./favorites";
 
 import { ObjectAuditText } from "./object-audit-text";
@@ -52,6 +53,14 @@ import {
   saveCatalogObject,
   type DictionaryMap,
 } from "@/lib/catalog/editor-client";
+
+function newColumnId() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function withColumnIds(columns: CatalogColumnInput[]) {
+  return columns.map(column => column.id ? column : { ...column, id: newColumnId() });
+}
 
 function DictionarySelect({
   dictionaries,
@@ -289,7 +298,9 @@ export function ObjectForm({ objectId, reviewVersion, reviewReturn }: { objectId
   }
 
   function addColumn() {
-    update("columns", [...form.columns, { ...EMPTY_COLUMN, tests: [] }]);
+    const id = newColumnId();
+    update("columns", [...form.columns, { ...EMPTY_COLUMN, id, tests: [] }]);
+    return id;
   }
 
   async function submit() {
@@ -332,7 +343,7 @@ export function ObjectForm({ objectId, reviewVersion, reviewReturn }: { objectId
             disabled={saving}
             onApply={(draft) => {
               setImportDirty(true);
-              setForm({ ...draft, layer_id: form.layer_id });
+              setForm({ ...draft, columns: withColumnIds(draft.columns), layer_id: form.layer_id });
               setPiiDiagnostic(null);
               setError(null);
             }}
@@ -433,15 +444,12 @@ export function ObjectForm({ objectId, reviewVersion, reviewReturn }: { objectId
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="flex-row items-center justify-between"><div><CardTitle>Колонки</CardTitle><CardDescription>Описание, тип данных, PII и стандартные dbt-тесты.</CardDescription></div><Button type="button" onClick={addColumn}><Plus />Колонка</Button></CardHeader>
-          <CardContent className="space-y-4">
-            {form.columns.length === 0 ? <p className="text-sm text-muted-foreground">Колонки пока не добавлены.</p> : null}
-            {form.columns.map((column, index) => (
+        <ColumnsPanel columns={form.columns} types={dictionaries.column_type} addColumn={addColumn}>
+          {(column, index) => (
               <Card key={column.id ?? index} className="shadow-none">
                 <CardHeader className="flex-row items-center justify-between py-3"><CardTitle className="text-base">Колонка {index + 1}</CardTitle><Button variant="ghost" size="icon-sm" onClick={() => removeColumn(index)}><Trash2 /><span className="sr-only">Удалить</span></Button></CardHeader>
                 <CardContent className="grid gap-4 md:grid-cols-2">
-                  <div className="space-y-2"><Label>Название</Label><Input value={column.name} onChange={(e) => updateColumn(index, { name: e.target.value })} /></div>
+                  <div className="space-y-2"><Label>Название</Label><Input id={`column-name-${column.id}`} value={column.name} onChange={(e) => updateColumn(index, { name: e.target.value })} /></div>
                   <div className="space-y-2"><Label>Тип колонки</Label><DictionarySelect dictionaries={raw && dictionaries ? { ...dictionaries, column_type: dictionaries.column_type.filter(type => type.code !== "KI") } : dictionaries} category="column_type" value={column.column_type_id ?? null} onChange={(value) => updateColumn(index, { column_type_id: value, key_indicator_name: value === indicatorType?.id ? column.key_indicator_name : null })} placeholder="Тип колонки" /></div>
                   {indicatorType && column.column_type_id === indicatorType.id && (
                     <div className="space-y-2">
@@ -458,14 +466,8 @@ export function ObjectForm({ objectId, reviewVersion, reviewReturn }: { objectId
                   <div className="md:col-span-2"><ColumnTestsEditor column={column} models={catalogObjects} onChange={(tests) => updateColumn(index, { tests })} /></div>
                 </CardContent>
               </Card>
-            ))}
-            {form.columns.length > 0 ? (
-              <div className="flex justify-end">
-                <Button type="button" onClick={addColumn}><Plus />Колонка</Button>
-              </div>
-            ) : null}
-          </CardContent>
-        </Card>
+          )}
+        </ColumnsPanel>
 
         <Card>
           <CardHeader className="flex-row items-center justify-between"><div><CardTitle>Потребители</CardTitle><CardDescription>Сначала выберите тип, затем потребителя из централизованного справочника.</CardDescription></div><Button type="button" variant="outline" onClick={() => update("consumers", [...form.consumers, { consumer_id: "", name: "", type_id: dictionaries?.consumer_type.find((type) => type.is_active)?.id ?? "" }])}><Plus />Потребитель</Button></CardHeader>
@@ -538,7 +540,7 @@ export function ObjectForm({ objectId, reviewVersion, reviewReturn }: { objectId
                 initialSchema={raw ? form.source_schema ?? "" : ""} initialTable={raw ? form.source_object ?? "" : ""}
                 types={dictionaries.data_type} onTransfer={rows => {
                   const result = mergeMapping(form.columns, rows);
-                  update("columns", result.columns);
+                  update("columns", withColumnIds(result.columns));
                   setTransferMessage(`Добавлено колонок: ${result.added}. Обновлено: ${result.updated}. Сохраните объект, чтобы применить изменения.`);
                   setTab("edit");
                 }} />}

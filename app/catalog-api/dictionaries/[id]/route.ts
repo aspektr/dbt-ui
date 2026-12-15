@@ -11,7 +11,7 @@ export async function PATCH(
   if (user instanceof NextResponse) return user;
   try {
     const { id } = await ctx.params;
-    const body = (await req.json()) as { email?: string; label?: string; is_active?: boolean; sort_order?: number };
+    const body = (await req.json()) as { color?: string | null; email?: string; label?: string; is_active?: boolean; sort_order?: number };
     return NextResponse.json(await updateDictionaryValue(id, body, user));
   } catch (error) {
     if (error instanceof FrozenDirectoryError) return NextResponse.json({ message: error.message }, { status: 403 });
