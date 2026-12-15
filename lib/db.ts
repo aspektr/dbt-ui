@@ -427,6 +427,12 @@ async function migrateDatabase() {
       )`;
       await tx`INSERT INTO catalog_migrations (name) VALUES ('dictionary_modes_v1')`;
     }
+    if (!applied.has("object_reference_v1")) {
+      await tx`ALTER TABLE dictionary_values ADD COLUMN database_name text
+        CHECK (database_name IS NULL OR category = 'department')`;
+      await tx`ALTER TABLE catalog_objects ADD COLUMN reference jsonb`;
+      await tx`INSERT INTO catalog_migrations (name) VALUES ('object_reference_v1')`;
+    }
     if (!applied.has("object_favorites_v1")) {
       await tx`CREATE TABLE object_favorites (
         issuer text NOT NULL, subject text NOT NULL,

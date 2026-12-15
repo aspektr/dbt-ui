@@ -52,6 +52,7 @@ export function addDictionaryValue(input: {
   category: DictionaryCategory;
   code: string;
   label: string;
+  database_name?: string | null;
   email?: string | null;
   registration_form?: DictionaryValue["registration_form"];
   is_final?: boolean;

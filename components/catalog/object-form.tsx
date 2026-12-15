@@ -30,6 +30,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
+import type { ObjectReference } from "@/lib/catalog/reference";
 import type {
   CatalogColumnInput,
   CatalogObjectInput,
@@ -71,6 +72,40 @@ function DictionarySelect({
       </SelectContent>
     </Select>
   );
+}
+
+function ReferenceFields({ value, dictionaries, onChange }: {
+  value: ObjectReference; dictionaries: DictionaryMap; onChange: (value: ObjectReference) => void;
+}) {
+  const stack = dictionaries.department.find(item => item.id === value.department_id);
+  function select(key: keyof ObjectReference, category: DictionaryCategory, label: string) {
+    return <div className="space-y-2"><Label>{label}</Label>
+      <DictionarySelect dictionaries={dictionaries} category={category} value={value[key] ?? null}
+        placeholder={label} onChange={id => onChange({ ...value, [key]: id ?? undefined })} />
+    </div>;
+  }
+  function field(key: keyof ObjectReference, label: string, hint: string, type = "text") {
+    return <div className="space-y-2"><Label htmlFor={`reference-${key}`}>{label}</Label>
+      <Input id={`reference-${key}`} type={type} aria-describedby={`hint-${key}`} value={value[key] ?? ""}
+        onChange={event => onChange({ ...value, [key]: event.target.value })} />
+      <p id={`hint-${key}`} className="text-sm text-muted-foreground">{hint}</p>
+    </div>;
+  }
+  return <Card><CardHeader><CardTitle>Объект для миграции</CardTitle></CardHeader>
+    <CardContent className="grid gap-5 md:grid-cols-2">
+      <div className="space-y-2">{select("department_id", "department", "Технологический стек")}
+        {stack && <p className="text-sm text-muted-foreground">{stack.database_name ? `БД · ${stack.database_name}` : "БД не указана"}</p>}
+      </div>
+      {field("object_name", "Наименование объекта в БД", "Укажите схему и имя таблицы или представления, например SALES.ORDERS.")}
+      {select("load_mode_id", "load_mode", "Режим загрузки")}
+      {field("schedule", "Периодичность загрузки (МСК)", "Cron из пяти полей. Например, 0 6 * * * — ежедневно в 06:00 по Москве.")}
+      {field("ready_time", "Время готовности источника (Алматы)", "Укажите местное время в формате ЧЧ:ММ.", "time")}
+      {field("partition_by", "Партицирование", "Например, months(create_date) группирует данные по месяцу создания.")}
+      {field("increment_column", "Поле для инкремента", "Колонка для отбора новых или изменённых строк, например UPDATED_AT.")}
+      {select("data_type_id", "data_type", "Тип поля инкремента")}
+      {field("sort_keys", "Ключи сортировки", "Перечислите колонки через запятую в порядке сортировки, например CUSTOMER_ID, CREATE_DATE.")}
+      {field("dedup_keys", "Ключ дедупликации", "Перечислите колонки, по сочетанию которых определяются дубликаты, например ORDER_ID, LINE_ID.")}
+    </CardContent></Card>;
 }
 
 function DictionaryChecks({
@@ -125,6 +160,10 @@ export function ObjectForm({ objectId, reviewVersion, reviewReturn }: { objectId
           if (selected && !dictionaryData[selected.category].some((item) => item.id === selected.id)) {
             dictionaryData[selected.category].push(selected);
           }
+        }
+        for (const selected of object?.reference_values ?? []) {
+          const values = dictionaryData[selected.category];
+          if (!values.some(item => item.id === selected.id)) values.push(selected);
         }
         for (const column of object?.columns ?? []) {
           const selected = column.column_type;
@@ -242,8 +281,13 @@ export function ObjectForm({ objectId, reviewVersion, reviewReturn }: { objectId
 
   if (loading) return <div className="mx-auto max-w-6xl p-6 text-sm text-muted-foreground">Загрузка формы…</div>;
 
+  const saveActions = (
+          <div className="flex gap-2 sm:ml-auto">
+            <Button asChild variant="outline"><Link href="/">Отмена</Link></Button>
+            <Button disabled={!dictionaries || !canSave || saving} onClick={submit}><Save />{saving ? "Сохранение…" : "Сохранить"}</Button>
+          </div>
+  );
   const fields = <>
-        {error && <Alert variant="destructive"><AlertTitle>Ошибка</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
         <div className="grid max-w-lg gap-2"><Label htmlFor="registration-layer">Слой</Label>
           <select id="registration-layer" className="rounded-md border bg-background p-2" value={form.layer_id ?? ""} onChange={event => changeLayer(event.target.value)}>
             <option value="" disabled>Выберите слой</option>
@@ -424,10 +468,7 @@ export function ObjectForm({ objectId, reviewVersion, reviewReturn }: { objectId
               }}
             />
           ) : null}
-          <div className="flex gap-2 sm:ml-auto">
-            <Button asChild variant="outline"><Link href="/">Отмена</Link></Button>
-            <Button disabled={!canSave || saving} onClick={submit}><Save />{saving ? "Сохранение…" : "Сохранить"}</Button>
-          </div>
+          {saveActions}
         </div>
         </>}
   </>;
@@ -445,17 +486,24 @@ export function ObjectForm({ objectId, reviewVersion, reviewReturn }: { objectId
           </div>
           <p className="mt-1 text-sm text-muted-foreground">Сохранённые метаданные сразу появятся в каталоге и YAML preview.</p>
         </div>
+        {error && <Alert variant="destructive"><AlertTitle>Ошибка</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
         {objectId && audit && <ObjectAuditText audit={audit} />}
         {objectId ? (
           <Tabs defaultValue="edit" className="gap-6">
-            <TabsList aria-label="Вид карточки объекта">
+            <TabsList aria-label="Вид карточки объекта" className="h-auto max-w-full flex-wrap">
               <TabsTrigger value="edit">Редактирование</TabsTrigger>
+              <TabsTrigger value="reference">Референс</TabsTrigger>
               <TabsTrigger value="sql">SQL</TabsTrigger>
               <TabsTrigger value="faq">FAQ</TabsTrigger>
               <TabsTrigger value="additional">Дополнительно</TabsTrigger>
             </TabsList>
             <TabsContent value="edit" forceMount className="space-y-6 text-base data-[state=inactive]:hidden">
               {fields}
+            </TabsContent>
+            <TabsContent value="reference" className="space-y-6">
+              {dictionaries && <ReferenceFields dictionaries={dictionaries} value={form.reference ?? {}}
+                onChange={reference => update("reference", reference)} />}
+              <div className="flex justify-end">{saveActions}</div>
             </TabsContent>
             <TabsContent value="sql"><ObjectSql key={objectId} objectId={objectId} /></TabsContent>
             <TabsContent value="faq">
