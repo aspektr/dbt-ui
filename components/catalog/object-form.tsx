@@ -30,6 +30,8 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
+import { TimezoneField } from "./reference-timezones";
+import type { ReferenceTimezones } from "@/lib/catalog/reference-timezones";
 import type { ObjectReference } from "@/lib/catalog/reference";
 import type {
   CatalogColumnInput,
@@ -44,6 +46,7 @@ import {
   getCatalogObjects,
   getConsumers,
   getDictionaries,
+  getReferenceTimezones,
   saveCatalogObject,
   type DictionaryMap,
 } from "@/lib/catalog/editor-client";
@@ -74,8 +77,8 @@ function DictionarySelect({
   );
 }
 
-function ReferenceFields({ value, dictionaries, onChange }: {
-  value: ObjectReference; dictionaries: DictionaryMap; onChange: (value: ObjectReference) => void;
+function ReferenceFields({ value, dictionaries, defaults, onChange }: {
+  defaults: ReferenceTimezones; value: ObjectReference; dictionaries: DictionaryMap; onChange: (value: ObjectReference) => void;
 }) {
   const stack = dictionaries.department.find(item => item.id === value.department_id);
   function select(key: keyof ObjectReference, category: DictionaryCategory, label: string) {
@@ -84,10 +87,19 @@ function ReferenceFields({ value, dictionaries, onChange }: {
         placeholder={label} onChange={id => onChange({ ...value, [key]: id ?? undefined })} />
     </div>;
   }
+  function changeField(key: keyof ObjectReference, text: string) {
+    const next = { ...value, [key]: text };
+    const zone = key === "schedule" ? "schedule_timezone" : key === "ready_time" ? "ready_timezone" : undefined;
+    if (zone) {
+      if (text) next[zone] ??= defaults[zone];
+      else delete next[zone];
+    }
+    onChange(next);
+  }
   function field(key: keyof ObjectReference, label: string, hint: string, type = "text") {
     return <div className="space-y-2"><Label htmlFor={`reference-${key}`}>{label}</Label>
       <Input id={`reference-${key}`} type={type} aria-describedby={`hint-${key}`} value={value[key] ?? ""}
-        onChange={event => onChange({ ...value, [key]: event.target.value })} />
+        onChange={event => changeField(key, event.target.value)} />
       <p id={`hint-${key}`} className="text-sm text-muted-foreground">{hint}</p>
     </div>;
   }
@@ -98,9 +110,17 @@ function ReferenceFields({ value, dictionaries, onChange }: {
       </div>
       {field("object_name", "Наименование объекта в БД", "Укажите схему и имя таблицы или представления, например SALES.ORDERS.")}
       {select("load_mode_id", "load_mode", "Режим загрузки")}
-      {field("schedule", "Периодичность загрузки (МСК)", "Cron из пяти полей. Например, 0 6 * * * — ежедневно в 06:00 по Москве.")}
-      {field("ready_time", "Время готовности источника (Алматы)", "Укажите местное время в формате ЧЧ:ММ.", "time")}
       {field("partition_by", "Партицирование", "Например, months(create_date) группирует данные по месяцу создания.")}
+      <div className="grid items-start gap-3 md:col-span-2 md:grid-cols-2 md:gap-5">
+        {field("schedule", "Периодичность загрузки", "Cron из пяти полей. Например, 0 6 * * * — ежедневно в 06:00 в выбранном поясе.")}
+        <TimezoneField label="Часовой пояс загрузки" value={value.schedule_timezone ?? defaults.schedule_timezone}
+          onChange={schedule_timezone => onChange({ ...value, schedule_timezone })} />
+      </div>
+      <div className="grid items-start gap-3 md:col-span-2 md:grid-cols-2 md:gap-5">
+        {field("ready_time", "Время готовности источника", "Укажите местное время в формате ЧЧ:ММ.", "time")}
+        <TimezoneField label="Часовой пояс готовности" value={value.ready_timezone ?? defaults.ready_timezone}
+          onChange={ready_timezone => onChange({ ...value, ready_timezone })} />
+      </div>
       {field("increment_column", "Поле для инкремента", "Колонка для отбора новых или изменённых строк, например UPDATED_AT.")}
       {select("data_type_id", "data_type", "Тип поля инкремента")}
       {field("sort_keys", "Ключи сортировки", "Перечислите колонки через запятую в порядке сортировки, например CUSTOMER_ID, CREATE_DATE.")}
@@ -140,6 +160,7 @@ export function ObjectForm({ objectId, reviewVersion, reviewReturn }: { objectId
   const [audit, setAudit] = useState<ObjectAudit | null>(null);
   const [form, setForm] = useState<CatalogObjectInput>(EMPTY);
   const [dictionaries, setDictionaries] = useState<DictionaryMap | null>(null);
+  const [referenceDefaults, setReferenceDefaults] = useState<ReferenceTimezones | null>(null);
   const [consumerDirectory, setConsumerDirectory] = useState<ConsumerDirectoryValue[]>([]);
   const [catalogObjects, setCatalogObjects] = useState<CatalogObjectRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -153,8 +174,10 @@ export function ObjectForm({ objectId, reviewVersion, reviewReturn }: { objectId
       getConsumers(true),
       getCatalogObjects(),
       objectId ? getCatalogObject(objectId) : Promise.resolve(null),
+      objectId ? getReferenceTimezones() : Promise.resolve(null),
     ])
-      .then(([dictionaryData, consumers, objects, object]) => {
+      .then(([dictionaryData, consumers, objects, object, defaults]) => {
+        setReferenceDefaults(defaults);
         for (const category of ["row_count_bucket", "row_count_period", "tech_user", "criticality", "layer", "status", "source_system", "load_mode", "owner"] as const) {
           const selected = object?.dictionaries[category];
           if (selected && !dictionaryData[selected.category].some((item) => item.id === selected.id)) {
@@ -501,7 +524,7 @@ export function ObjectForm({ objectId, reviewVersion, reviewReturn }: { objectId
               {fields}
             </TabsContent>
             <TabsContent value="reference" className="space-y-6">
-              {dictionaries && <ReferenceFields dictionaries={dictionaries} value={form.reference ?? {}}
+              {dictionaries && referenceDefaults && <ReferenceFields defaults={referenceDefaults} dictionaries={dictionaries} value={form.reference ?? {}}
                 onChange={reference => update("reference", reference)} />}
               <div className="flex justify-end">{saveActions}</div>
             </TabsContent>

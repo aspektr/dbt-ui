@@ -1,5 +1,7 @@
+import { validateTimezone } from "./reference-timezones";
+
 export const referenceFields = [
-  "department_id", "object_name", "load_mode_id", "schedule", "ready_time",
+  "department_id", "object_name", "load_mode_id", "schedule", "ready_time", "schedule_timezone", "ready_timezone",
   "partition_by", "increment_column", "data_type_id", "sort_keys", "dedup_keys",
 ] as const;
 
@@ -38,7 +40,9 @@ export function normalizeReference(value: unknown): ObjectReference | null {
     const entry = (value as Record<string, unknown>)[key];
     if (entry == null) continue;
     if (typeof entry !== "string") throw new Error("Поля референса должны содержать текст");
-    if (entry.trim()) result[key] = entry.trim();
+    if (key === "schedule_timezone" || key === "ready_timezone") {
+      if (key === "schedule_timezone" ? result.schedule : result.ready_time) result[key] = validateTimezone(entry.trim());
+    } else if (entry.trim()) result[key] = entry.trim();
   }
   if (result.schedule && !validCron(result.schedule)) throw new Error("Укажите cron из пяти полей, например 0 6 * * *");
   if (result.ready_time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(result.ready_time)) throw new Error("Укажите время готовности в формате ЧЧ:ММ");

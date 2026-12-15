@@ -1,3 +1,4 @@
+import type { ReferenceTimezones } from "./reference-timezones";
 import type { DirectoryKey, DirectoryModes } from "./dictionary-modes";
 import { withBasePath } from "@/lib/catalog/client";
 import type {
@@ -30,6 +31,16 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     throw new Error(body?.message || body?.error || `HTTP ${response.status}`);
   }
   return body as T;
+}
+
+export function getReferenceTimezones() {
+  return request<ReferenceTimezones>("/catalog-api/settings/reference-timezones", { cache: "no-store" });
+}
+
+export function saveReferenceTimezones(value: ReferenceTimezones) {
+  return request<ReferenceTimezones>("/catalog-api/settings/reference-timezones", {
+    method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(value),
+  });
 }
 
 export function getDirectoryModes() {

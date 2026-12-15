@@ -1,3 +1,6 @@
+import { ReferenceTimezoneSettings } from "@/components/catalog/reference-timezones";
+import { referenceTimezones } from "@/lib/catalog/reference-timezone-settings";
+import { isLocalAdmin } from "@/lib/auth/local-admin";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { FavoritesLink } from "@/components/catalog/favorites";
@@ -17,6 +20,7 @@ export default async function ProfilePage() {
         <Link href="/profile/questions">Мои вопросы по данным</Link>
         {user.editor && <Link href="/profile/connectors">БД коннекторы</Link>}
       </nav>
+      {isLocalAdmin(user) && <ReferenceTimezoneSettings initial={await referenceTimezones()} />}
     </div>
   </main>;
 }

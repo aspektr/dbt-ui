@@ -1,3 +1,4 @@
+import { referenceTimezones } from "./reference-timezone-settings";
 import { normalizeReference, type ObjectReference } from "./reference";
 import { checkDirectoryWrite } from "./dictionary-modes-repository";
 import { checkReview } from "./reviews";
@@ -365,6 +366,11 @@ async function validatedReference(tx: postgres.TransactionSql, value: unknown, p
   await validateDictionarySelection(tx, "department", reference.department_id, previous?.department_id);
   await validateDictionarySelection(tx, "load_mode", reference.load_mode_id, previous?.load_mode_id);
   await validateDictionarySelection(tx, "data_type", reference.data_type_id, previous?.data_type_id);
+  if ((reference.schedule && !reference.schedule_timezone) || (reference.ready_time && !reference.ready_timezone)) {
+    const defaults = await referenceTimezones(tx);
+    if (reference.schedule) reference.schedule_timezone ??= previous?.schedule_timezone ?? defaults.schedule_timezone;
+    if (reference.ready_time) reference.ready_timezone ??= previous?.ready_timezone ?? defaults.ready_timezone;
+  }
   return reference;
 }
 
